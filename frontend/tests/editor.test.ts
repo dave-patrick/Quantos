@@ -6,6 +6,7 @@ import { blockAt } from '../src/lib/editor/blockinfo';
 import { headingOn, sectionOf } from '../src/lib/editor/headings';
 import { runOf, selectionBlocks } from '../src/lib/editor/blockselect';
 import { slashCommands } from '../src/lib/editor/slash';
+import { extractUrlFromText, findLinksOnLine, normalizeExternalUrl, toggleInlineWrap, urlAtPos, wrapAsMarkdownLink } from '../src/lib/editor/textActions';
 
 const state = (text: string) => EditorState.create({ doc: text });
 
@@ -110,6 +111,48 @@ describe('slash commands', () => {
     const task = slashCommands.find((c) => c.id === 'task')!;
     task.apply(view, 0, 0);
     expect(view.state.doc.toString()).toBe('- [ ] hello');
+    view.destroy();
+  });
+});
+
+describe('text actions and URL links', () => {
+  it('extracts URLs from bare URLs, www links, and Markdown links', () => {
+    expect(extractUrlFromText('https://example.com/path?a=1')).toBe('https://example.com/path?a=1');
+    expect(extractUrlFromText('www.example.com/docs.')).toBe('https://www.example.com/docs');
+    expect(extractUrlFromText('[Quantos](https://github.com/dave-patrick/Quantos)')).toBe('https://github.com/dave-patrick/Quantos');
+    expect(extractUrlFromText('mailto:user@example.com')).toBe('mailto:user@example.com');
+    expect(extractUrlFromText('just some words')).toBeNull();
+    expect(normalizeExternalUrl('javascript:alert(1)')).toBeNull();
+  });
+
+  it('finds bare and Markdown links on a line without duplicating Markdown link targets', () => {
+    const line = 'See [Docs](https://example.com/docs) and https://example.org/test.';
+    const links = findLinksOnLine(0, line);
+    expect(links.map((l) => ({ href: l.href, isMarkdown: l.isMarkdown }))).toEqual([
+      { href: 'https://example.com/docs', isMarkdown: true },
+      { href: 'https://example.org/test', isMarkdown: false }
+    ]);
+  });
+
+  it('detects a URL at a document position', () => {
+    const s = state('Visit https://example.com/hello for details');
+    expect(urlAtPos(s, 10)).toBe('https://example.com/hello');
+    expect(urlAtPos(s, 2)).toBeNull();
+  });
+
+  it('toggles inline Markdown formatting around a selection', () => {
+    const view = new EditorView({ state: EditorState.create({ doc: 'hello world', selection: EditorSelection.range(0, 5) }) });
+    toggleInlineWrap(view, '**');
+    expect(view.state.doc.toString()).toBe('**hello** world');
+    toggleInlineWrap(view, '**');
+    expect(view.state.doc.toString()).toBe('hello world');
+    view.destroy();
+  });
+
+  it('wraps selected text or URLs as Markdown links', () => {
+    const view = new EditorView({ state: EditorState.create({ doc: 'https://example.com', selection: EditorSelection.range(0, 19) }) });
+    wrapAsMarkdownLink(view);
+    expect(view.state.doc.toString()).toBe('[link](https://example.com)');
     view.destroy();
   });
 });

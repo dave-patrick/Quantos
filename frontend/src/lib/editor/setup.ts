@@ -140,6 +140,7 @@ export function createEditor(parent: HTMLElement, options: EditorOptions): Edito
     collapsibleHeadings.of(prefs.collapsibleHeadings ? [headingFolding, headingArrows, foldMarkedHeadings] : []),
     blockSelection,
     dropLine,
+    blockMenu({ raw: options.raw }),
     ...spellCheckExtension(),
     EditorView.updateListener.of((u) => {
       if (u.docChanged) hooks.onChange(u.state.doc.toString());
@@ -147,7 +148,7 @@ export function createEditor(parent: HTMLElement, options: EditorOptions): Edito
     })
   ];
   if (!options.raw) {
-    extensions.push(wikiLinks(hooks), taskLines(hooks), writingExtras(), queryBlocks, richBlocks, richTheme, blockExtras, blockTheme, runCode, runCodeTheme, attachmentDrop(hooks), inlineMedia(hooks), mediaTheme, blockMenu(), blockSelectionAndDrag(), autocompletion({ override: [linkCompletion(hooks), slashCompletion()], icons: false }));
+    extensions.push(wikiLinks(hooks), taskLines(hooks), writingExtras(), queryBlocks, richBlocks, richTheme, blockExtras, blockTheme, runCode, runCodeTheme, attachmentDrop(hooks), inlineMedia(hooks), mediaTheme, blockSelectionAndDrag(), autocompletion({ override: [linkCompletion(hooks), slashCompletion()], icons: false }));
   }
   if (options.placeholder) extensions.push(placeholderExt(options.placeholder));
   if (options.extra) extensions.push(...options.extra);

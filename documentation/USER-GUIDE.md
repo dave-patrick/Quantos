@@ -155,10 +155,12 @@ Windows-only features (below) works the same.
 - **Slash commands:** type `/` on a line and a list of things to put in the note appears: a task,
   a heading, a list, a quote, a callout, a code block, a table, a divider, today's date. Type a
   word to narrow the list, press Enter to use it.
-- **Right-click a block** for what can be done with it: copy it, duplicate it, move it up or down,
-  delete it, or turn it into a task, a heading, a bullet or a quote. For a task there are more:
-  mark it done, set it to doing or waiting, give it a due date or a priority. `Shift+F10` opens the
-  same menu from the keyboard.
+- **Right-click text or a block** for editing and block actions: cut, copy, paste, select all,
+  undo/redo, **Open link** (when a URL is selected or under the pointer), inline formatting (bold,
+  italic, code, strikethrough, link), convert to task, extract to a new note, make synced block, find
+  in note, and block actions (copy block, duplicate, move up or down, delete, or turn into a task,
+  heading, bullet or quote). For a task there are more: mark it done, set it to doing or waiting,
+  give it a due date or a priority. `Shift+F10` opens the same menu from the keyboard.
 - **Collapsible headings:** every heading has a small arrow in front of it. Click the arrow and the
   section under that heading folds away, down to the next heading of the same level; a deeper
   heading goes with it. Click again to bring it back. The arrow in the left margin does the same.
@@ -178,9 +180,11 @@ Windows-only features (below) works the same.
 - **Links:** type `[[` and pick a note. Links keep working when notes are renamed or moved, and a
   rename updates the link text everywhere, including links in properties like *Owner*. If two
   notes share a title, Quantos asks which one you mean; it never guesses.
-- **Web links:** `[text](https://…)` reads as its text away from the cursor; click it to open it in
-  your browser. Paste a web address over selected words to link them. Links to stored files read
-  as their names the same way.
+- **Web links:** `[text](https://…)` reads as its text away from the cursor, and bare URLs
+  (`https://…`, `www.…`, `mailto:…`) are also clickable; click a link away from the cursor line (or
+  `Ctrl`-click on the cursor line) to open it in your browser, or right-click and choose **Open
+  link**. Paste a web address over selected words to link them. Links to stored files read as their
+  names the same way.
 - **Shift-click** a link to open it in the other pane. `Ctrl`-click opens a new tab.
 - **Convert to task:** `Ctrl+Alt+T` turns the line you're on (or every selected line) into a task,
   whether it's plain text, a list item, a heading or a quote.

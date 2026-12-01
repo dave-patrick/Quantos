@@ -3,6 +3,8 @@ import { StateField, type EditorState, type Extension, type Range } from '@codem
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
 import { app } from '../state.svelte';
 import { layout } from '../layout.svelte';
+import { modKey } from '../platform';
+import { findLinksOnLine, isInCode, openExternalUrl } from './textActions';
 
 /** Upload a file to the vault's attachments (stored once by content) and return Markdown that references it. */
 export async function uploadAttachment(file: File): Promise<string> {
@@ -26,6 +28,7 @@ async function insertFiles(view: EditorView, files: File[], pos: number) {
 
 export function attachmentDrop(hooks: MediaHooks = {}): Extension {
   const mediaHooks = hooks;
+  let pendingLink: { href: string; x: number; y: number } | null = null;
   return EditorView.domEventHandlers({
   paste(event, view) {
     const files = [...(event.clipboardData?.files ?? [])];
@@ -55,12 +58,15 @@ export function attachmentDrop(hooks: MediaHooks = {}): Extension {
     return true;
   },
   mousedown(event, view) {
-    const web = (event.target as HTMLElement).closest('.cm-web-link') as HTMLElement | null;
-    if (web?.dataset.href && /^(https?:\/\/|mailto:)/i.test(web.dataset.href)) {
-      // Opens in the browser (the Windows client hands new windows to the default browser).
-      event.preventDefault();
-      window.open(web.dataset.href, '_blank', 'noopener');
-      return true;
+    pendingLink = null;
+    if (event.button !== 0) return false;
+    const web = (event.target as HTMLElement).closest('.cm-web-link, .cm-web-link-raw') as HTMLElement | null;
+    if (web?.dataset.href) {
+      const isRaw = web.classList.contains('cm-web-link-raw');
+      if (!isRaw || event.ctrlKey || event.metaKey) {
+        pendingLink = { href: web.dataset.href, x: event.clientX, y: event.clientY };
+        return false;
+      }
     }
     // A link to a note next door, as another app writes them.
     const near = (event.target as HTMLElement).closest('[data-note]') as HTMLElement | null;
@@ -78,6 +84,15 @@ export function attachmentDrop(hooks: MediaHooks = {}): Extension {
     setActiveEditor(view);
     layout.open({ kind: 'pdf', arg: el.dataset.pdf!, title: el.dataset.name ?? 'PDF' }, event.shiftKey ? 'other' : 'new');
     return true;
+  },
+  mouseup(event, view) {
+    const link = pendingLink;
+    pendingLink = null;
+    if (!link || event.button !== 0) return false;
+    if (Math.hypot(event.clientX - link.x, event.clientY - link.y) > 4) return false;
+    if (!view.state.selection.main.empty) return false;
+    openExternalUrl(link.href);
+    return false;
   }
   });
 }
@@ -157,7 +172,6 @@ const PDF = /\[([^\]]*)\]\((attachments\/[^)\s#]+\.pdf)(?:#page=(\d+))?\)/gi;
 const RELATIVE_LINK = /(!?)\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
 // Links to stored files: [name](attachments/ab/abcdef….ext), not images.
 const ATTACHMENT_LINK = /(?<!!)\[([^\]]*)\]\((attachments\/[^)\s]+)\)/g;
-const WEB_LINK = /(?<!!)\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^)\s]+)\)/g;
 const hide = Decoration.replace({});
 const fileName = Decoration.mark({ class: 'cm-attach-name' });
 
@@ -245,11 +259,20 @@ function build(state: EditorState, hooks: MediaHooks): DecorationSet {
       }
       if (note) decos.push(Decoration.mark({ class: 'cm-attach-name', attributes: { 'data-note': note.id, title: note.title } }).range(labelStart, labelEnd));
     }
-    // Web and mail links read as their text; clicking the text opens them.
-    for (const m of line.text.matchAll(WEB_LINK)) {
-      if (raw) continue;
-      const start = line.from + m.index!, end = start + m[0].length, labelEnd = start + 1 + m[1].length;
-      decos.push(hide.range(start, start + 1), Decoration.mark({ class: 'cm-web-link', attributes: { 'data-href': m[2], title: m[2] } }).range(start + 1, labelEnd), hide.range(labelEnd, end));
+    // Web and mail links (both Markdown links and bare URLs): clicking opens them; on the cursor line, Ctrl/Cmd+click opens them.
+    for (const link of findLinksOnLine(line.from, line.text)) {
+      if (isInCode(state, link.from)) continue;
+      if (raw) {
+        decos.push(Decoration.mark({ class: 'cm-web-link-raw', attributes: { 'data-href': link.href, title: `${link.href} (${modKey}+click to open)` } }).range(link.from, link.to));
+      } else if (link.isMarkdown) {
+        decos.push(
+          hide.range(link.from, link.labelFrom),
+          Decoration.mark({ class: 'cm-web-link', attributes: { 'data-href': link.href, title: link.href } }).range(link.labelFrom, link.labelTo),
+          hide.range(link.labelTo, link.to)
+        );
+      } else {
+        decos.push(Decoration.mark({ class: 'cm-web-link', attributes: { 'data-href': link.href, title: link.href } }).range(link.from, link.to));
+      }
     }
     // Audio links get a player under the line.
     for (const a of line.text.matchAll(AUDIO)) {
@@ -291,6 +314,7 @@ export const mediaTheme = EditorView.theme({
   '.cm-inline-image': { display: 'block', maxWidth: '100%', maxHeight: '420px', borderRadius: '8px', margin: '6px 0', border: '1px solid var(--line)' },
   '.cm-attach-name': { color: 'var(--accent)', textDecoration: 'underline', textUnderlineOffset: '2px' },
   '.cm-web-link': { color: 'var(--accent)', textDecoration: 'underline', textUnderlineOffset: '2px', cursor: 'pointer' },
+  '.cm-web-link-raw': { color: 'var(--accent)', textDecoration: 'underline', textUnderlineOffset: '2px' },
   '.cm-audio': { display: 'flex', alignItems: 'center', gap: '8px', margin: '4px 0 8px' },
   '.cm-audio audio': { height: '36px', maxWidth: '100%', flex: '1 1 auto' },
   '.cm-audio-speed': { font: '600 11px var(--font-mono)', color: 'var(--text-muted)', background: 'var(--bg-raised)', border: '1px solid var(--line-strong)', borderRadius: '6px', padding: '3px 8px', cursor: 'pointer' },

@@ -1,5 +1,9 @@
 # Handover: working on Quantos with its owner
 
+## Editor text context menu and clickable links (2026-12-01, build 2026.01.12.58)
+
+Expanded the editor right-click menu (`BlockMenu.svelte`, `blockmenu.ts`, `ContextMenu.svelte`) to include text editing actions (Cut, Copy, Paste, Select all, Undo/Redo, Find in note), **Open link** when a URL is selected or under the pointer, inline Markdown formatting (Bold, Italic, Code, Strikethrough, Link), and selection actions (Convert to task, Extract to new note, Make synced block), with viewport clamping and read-only/raw editor support. Also updated `attachments.ts` + `textActions.ts` so bare URLs (`https://…`, `www.…`, `mailto:…`) and Markdown links open on click without dragging (or `Ctrl`/`Cmd`+click on the cursor line). Verified with `svelte-check` (0 errors, 0 warnings), 195/195 Vitest tests, and frontend production build.
+
 ## Windows maximize fix and 0.3.2 merge (2026-11-24, build 2026.24.11.56)
 
 Merged `origin/main` (`0.3.2`, recurrence rules and release workflow) with the local Nov 12 appearance-alignment changes and the Windows frameless maximize/DPI fix in `src/Quantos.Client/MainForm.cs` (`WM_GETMINMAXINFO` work-area bounds, `OnDpiChanged` maximized re-fit, and clamped off-screen fallback bounds with `FormBorderStyle.None` set before bounds/state). Build ID incremented to `2026.24.11.56`. Verified: `svelte-check` (0 errors, 0 warnings), 190/190 frontend Vitest tests (40 files), 374/374 Release `Quantos.Tests` (sequential after one pre-existing parallel `backend-20261124.log` cleanup race in `CredentialSecurityTests`), 9/9 `Quantos.Client.Tests` (Debug and Release across both `DISPLAY1` 200% DPI and `DISPLAY2` 100% DPI), and package validation (`Quantos-0.3.2-build-2026.24.11.56-win-x64.zip`). Staged to `C:\Users\davem\Apps\Quantos\Quantos\application` and restarted cleanly (`Page loaded` HTTP 200 at 16:41:37).

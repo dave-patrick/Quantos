@@ -39,7 +39,7 @@ function editorOrHint() {
 }
 
 /** Turns the current line, or every line the selection touches, into task lines. */
-function convertToTasks() {
+export function convertToTasks() {
   const view = editorOrHint();
   if (!view) return;
   const { state } = view;
@@ -53,7 +53,7 @@ function convertToTasks() {
   app.toast(changed === 1 ? 'Converted to a task.' : `Converted ${changed} lines to tasks.`, 'ok');
 }
 
-async function extract(embed: boolean) {
+export async function extract(embed: boolean) {
   const sel = selection();
   if (!sel || !activeEditor.docId) { app.toast('Select the text to extract first.', 'warn'); return; }
   const title = await app.ask('Extract to a new note', { message: 'Title for the new note', value: sel.text.split('\n')[0].replace(/^[#\-*\s]+/, '').slice(0, 60), confirmLabel: 'Extract' });
@@ -67,7 +67,7 @@ async function extract(embed: boolean) {
   } catch (e) { app.error(e); }
 }
 
-async function makeSynced() {
+export async function makeSynced() {
   const sel = selection();
   if (!sel) { app.toast('Select the text to share first.', 'warn'); return; }
   try {
