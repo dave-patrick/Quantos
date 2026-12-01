@@ -43,7 +43,8 @@ internal sealed class FakeGoogle : IGoogleTasksApi
 
     public GTask Add(string title, string? due = null, string? notes = null, bool completed = false, string? parent = null, string list = "L1")
     {
-        var t = new GTask("g" + ++_id, title, notes, due, completed, completed ? "2026-10-29T10:00:00.000Z" : null, parent, Stamp(), "e", false, false, false);
+        var completedAt = completed ? DateTimeOffset.UtcNow.AddDays(-1).ToString("yyyy-MM-ddTHH:mm:ss.fffZ") : null;
+        var t = new GTask("g" + ++_id, title, notes, due, completed, completedAt, parent, Stamp(), "e", false, false, false);
         Lists[list].Add(t);
         return t;
     }
