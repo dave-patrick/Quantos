@@ -1,5 +1,9 @@
 # Quantos project status and handoff
 
+## Version 0.3.3 (2026-12-01, build 2026.01.12.59)
+
+Bumped release version to `0.3.3` (`303` on Android) and build ID to `2026.01.12.59`, updated `CHANGELOG.md`, merged to `main`, and tagged `v0.3.3` to publish the Windows x64 ZIP and Android ARM64 APK via `.github/workflows/release.yml` for in-app updates.
+
 ## Editor text context menu and clickable links (2026-12-01, build 2026.01.12.58)
 
 - **Frontend (`frontend/src/`):** Added `lib/editor/textActions.ts` (URL extraction/normalization, line link detection, inline Markdown wrap toggling, Markdown link wrapping, and `openExternalUrl` native/browser routing). Updated `lib/editor/attachments.ts` to decorate bare URLs as well as Markdown links and open links on left-click without drag (or `Ctrl`/`Cmd`+click on the cursor line). Updated `lib/editor/blockmenu.ts`, `lib/editorMenu.svelte.ts`, `lib/editor/setup.ts`, `components/ContextMenu.svelte`, `components/Icon.svelte`, and `components/BlockMenu.svelte` to provide Cut, Copy, Paste, Select all, Undo/Redo, Open link, inline formatting, selection commands, Find in note, and viewport-clamped menus across normal, raw, and read-only editors.

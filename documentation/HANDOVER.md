@@ -1,5 +1,9 @@
 # Handover: working on Quantos with its owner
 
+## Version 0.3.3 (2026-12-01, build 2026.01.12.59)
+
+Bumped release version to `0.3.3` (`ApplicationVersion` `303`) and build ID to `2026.01.12.59`, merged to `main`, and tagged `v0.3.3` so the in-app updater and GitHub Actions release workflow publish `0.3.3`. Includes the editor text right-click menu (Cut, Copy, Paste, Select all, Undo/Redo, Open link, inline formatting, selection commands, Find in note, viewport clamping), clickable bare/Markdown URLs, design-token alignment, and multi-monitor/DPI maximize fix.
+
 ## Editor text context menu and clickable links (2026-12-01, build 2026.01.12.58)
 
 Expanded the editor right-click menu (`BlockMenu.svelte`, `blockmenu.ts`, `ContextMenu.svelte`) to include text editing actions (Cut, Copy, Paste, Select all, Undo/Redo, Find in note), **Open link** when a URL is selected or under the pointer, inline Markdown formatting (Bold, Italic, Code, Strikethrough, Link), and selection actions (Convert to task, Extract to new note, Make synced block), with viewport clamping and read-only/raw editor support. Also updated `attachments.ts` + `textActions.ts` so bare URLs (`https://…`, `www.…`, `mailto:…`) and Markdown links open on click without dragging (or `Ctrl`/`Cmd`+click on the cursor line). Verified with `svelte-check` (0 errors, 0 warnings), 195/195 Vitest tests, and frontend production build.

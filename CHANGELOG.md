@@ -5,6 +5,14 @@ The plan these releases implement is [BUILD-PLAN.md](BUILD-PLAN.md); the current
 and how to work on it is [documentation/PROJECT-STATUS.md](documentation/PROJECT-STATUS.md).
 Release downloads: <https://github.com/dave-patrick/Quantos/releases>.
 
+## 0.3.3 — 2026-12-01 (build 2026.01.12.59)
+
+- **Editor and links:**
+  - Expanded the editor right-click menu with **Cut**, **Copy**, **Paste**, **Select all**, **Undo**, **Redo**, **Open link** (when a URL is selected or under the pointer), inline Markdown formatting (**Bold**, **Italic**, **Code**, **Strikethrough**, **Link**), **Convert to task**, **Extract to new note…**, **Make synced block**, and **Find in note**, plus viewport-clamped menus and read-only/raw editor support.
+  - Bare URLs (`https://…`, `http://…`, `mailto:…`, `www.…`) and Markdown links are clickable in the editor (and `Ctrl`/`Cmd`+click on the cursor line) without interfering with right-clicking or drag-selecting text.
+- **UI and build:**
+  - Snapped UI spacing, type sizes, and corner radii to shared design tokens, and fixed maximized window bounds on multi-monitor/DPI setups.
+
 ## 0.3.2 — 2026-11-24 (build 2026.24.11.55)
 
 - **Tasks and recurrence:**
