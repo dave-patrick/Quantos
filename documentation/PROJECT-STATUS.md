@@ -1,5 +1,10 @@
 # Quantos project status and handoff
 
+## Version 0.3.4 (2026-12-04, build 2026.04.12.60)
+
+- **Client (`src/Quantos.Client/Program.cs`):** Replaced the single-instance OS mutex with a responsive named-pipe handshake (`TrySignalExisting` / `ListenForShow` on `Quantos.Client.Show.<UserName>`), verified by `tests/Quantos.Client.Tests/SingleInstanceTests.cs` (2/2 passed).
+- **Release:** Bumped version to `0.3.4` (`304` on Android) and build ID to `2026.04.12.60`, updated `CHANGELOG.md`, staged locally, and tagged `v0.3.4`.
+
 ## Version 0.3.3 (2026-12-01, build 2026.01.12.59)
 
 Bumped release version to `0.3.3` (`303` on Android) and build ID to `2026.01.12.59`, updated `CHANGELOG.md`, merged to `main`, and tagged `v0.3.3` to publish the Windows x64 ZIP and Android ARM64 APK via `.github/workflows/release.yml` for in-app updates.

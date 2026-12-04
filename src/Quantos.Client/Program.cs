@@ -1,3 +1,5 @@
+using System.IO.Pipes;
+
 namespace Quantos.Client;
 
 internal static class Program
@@ -37,32 +39,71 @@ internal static class Program
             return 0;
         }
 
-        // One client window per user; a second launch brings the first one forward.
-        using var mutex = new Mutex(true, @"Local\Quantos.Client." + Environment.UserName, out var first);
-        using var signal = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\Quantos.Client.Show." + Environment.UserName);
-        // Restarting after an update: the old window is still closing, so wait for it rather than signalling it.
-        if (!first && args.Contains("--after-update"))
+        // One live client window per user; a second launch brings a responsive instance forward,
+        // while a dead/zombie OS process that no longer answers will not block starting a new one.
+        var pipeName = "Quantos.Client.Show." + Environment.UserName;
+        if (args.Contains("--after-update"))
         {
-            try { first = mutex.WaitOne(TimeSpan.FromSeconds(30)); }
-            catch (AbandonedMutexException) { first = true; }
+            var deadline = Environment.TickCount64 + 30_000;
+            while (Environment.TickCount64 < deadline && TrySignalExisting(pipeName, 250))
+                Thread.Sleep(250);
         }
-        if (!first)
+        else if (TrySignalExisting(pipeName, 400))
         {
-            signal.Set();
             return 0;
         }
 
         var form = new MainForm(paths, ClientPrefs.Load(paths));
-        var watcher = new Thread(() =>
+        using var stopPipe = new CancellationTokenSource();
+        var watcher = new Thread(() => ListenForShow(pipeName, () =>
         {
-            while (signal.WaitOne())
-                if (form.IsHandleCreated) form.BeginInvoke(form.ShowMain);
-        }) { IsBackground = true, Name = "quantos-show" };
+            if (form.IsHandleCreated) form.BeginInvoke(form.ShowMain);
+        }, stopPipe.Token))
+        { IsBackground = true, Name = "quantos-show" };
         watcher.Start();
 
         Application.ThreadException += (_, e) => paths.Log("Unhandled: " + e.Exception);
         Application.Run(form);
+        stopPipe.Cancel();
         return 0;
+    }
+
+    internal static bool TrySignalExisting(string pipeName, int timeoutMs = 400)
+    {
+        try
+        {
+            using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+            client.Connect(timeoutMs);
+            var buf = new byte[] { 1 };
+            using var cts = new CancellationTokenSource(1000);
+            client.WriteAsync(buf, cts.Token).AsTask().GetAwaiter().GetResult();
+            client.FlushAsync(cts.Token).GetAwaiter().GetResult();
+            var read = client.ReadAsync(buf, cts.Token).AsTask().GetAwaiter().GetResult();
+            return read == 1 && buf[0] == 1;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    internal static void ListenForShow(string pipeName, Action onShow, CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                using var server = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+                server.WaitForConnectionAsync(ct).GetAwaiter().GetResult();
+                var b = server.ReadByte();
+                if (b == 1) onShow();
+                server.WriteByte(1);
+                server.Flush();
+            }
+            catch (OperationCanceledException) { break; }
+            catch (IOException) { if (ct.IsCancellationRequested) break; Thread.Sleep(100); }
+            catch { if (ct.IsCancellationRequested) break; }
+        }
     }
 
     private static string? Arg(string[] args, string name)

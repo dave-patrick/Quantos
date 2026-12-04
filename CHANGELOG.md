@@ -5,6 +5,11 @@ The plan these releases implement is [BUILD-PLAN.md](BUILD-PLAN.md); the current
 and how to work on it is [documentation/PROJECT-STATUS.md](documentation/PROJECT-STATUS.md).
 Release downloads: <https://github.com/dave-patrick/Quantos/releases>.
 
+## 0.3.4 — 2026-12-04 (build 2026.04.12.60)
+
+- **Windows client:**
+  - Replaced the OS mutex single-instance check with a responsive named-pipe handshake (`Quantos.Client.Show.<User>`) so an unresponsive or zombie process can no longer block launching Quantos.
+
 ## 0.3.3 — 2026-12-01 (build 2026.01.12.59)
 
 - **Editor and links:**

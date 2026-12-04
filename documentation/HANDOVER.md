@@ -1,5 +1,9 @@
 # Handover: working on Quantos with its owner
 
+## Version 0.3.4 (2026-12-04, build 2026.04.12.60)
+
+Replaced the OS mutex single-instance check in `src/Quantos.Client/Program.cs` with a responsive named-pipe handshake (`Quantos.Client.Show.<UserName>`) + `tests/Quantos.Client.Tests/SingleInstanceTests.cs` (2/2 passed), so a stuck/zombie OS process holding the old mutex can no longer block launching Quantos. Bumped version to `0.3.4` (`304`) / `2026.04.12.60`, staged locally, and tagged `v0.3.4`.
+
 ## Version 0.3.3 (2026-12-01, build 2026.01.12.59)
 
 Bumped release version to `0.3.3` (`ApplicationVersion` `303`) and build ID to `2026.01.12.59`, merged to `main`, and tagged `v0.3.3` so the in-app updater and GitHub Actions release workflow publish `0.3.3`. Includes the editor text right-click menu (Cut, Copy, Paste, Select all, Undo/Redo, Open link, inline formatting, selection commands, Find in note, viewport clamping), clickable bare/Markdown URLs, design-token alignment, and multi-monitor/DPI maximize fix.
