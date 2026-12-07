@@ -1,5 +1,10 @@
 # Quantos project status and handoff
 
+## Version 0.3.5 (2026-12-07, build 2026.07.12.62)
+
+- **Branding:** Stripped the dark rounded-square background tile from `brand/quantos-icon.svg` and `frontend/src/assets/quantos-icon.svg`, and regenerated the transparent 512px PNGs (`android/Resources/drawable/quantos_icon.png`, `frontend/public/brand/quantos-icon.png`) and multi-resolution Windows `src/Quantos.Client/Assets/quantos.ico`.
+- **Release:** Bumped version to `0.3.5` (`305` on Android) and build ID to `2026.07.12.62`, updated `CHANGELOG.md`, verified tests (195/195 Vitest, 374/374 `Quantos.Tests`, 11/11 `Quantos.Client.Tests`), built the Windows x64 package, staged locally, and tagged `v0.3.5` to publish via `.github/workflows/release.yml`.
+
 ## Version 0.3.4 (2026-12-04, build 2026.04.12.60)
 
 - **Client (`src/Quantos.Client/Program.cs`):** Replaced the single-instance OS mutex with a responsive named-pipe handshake (`TrySignalExisting` / `ListenForShow` on `Quantos.Client.Show.<UserName>`), verified by `tests/Quantos.Client.Tests/SingleInstanceTests.cs` (2/2 passed).

@@ -8,8 +8,8 @@
     <ApplicationId>com.atomic22.quantos</ApplicationId>
     <ApplicationTitle>Quantos</ApplicationTitle>
     <RootNamespace>Quantos.Mobile</RootNamespace>
-    <ApplicationVersion>304</ApplicationVersion>
-    <ApplicationDisplayVersion>0.3.4</ApplicationDisplayVersion>
+    <ApplicationVersion>305</ApplicationVersion>
+    <ApplicationDisplayVersion>0.3.5</ApplicationDisplayVersion>
     <AndroidPackageFormats>apk</AndroidPackageFormats>
     <AndroidUseAssemblyStore>false</AndroidUseAssemblyStore>
     <RunAOTCompilation>false</RunAOTCompilation>

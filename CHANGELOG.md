@@ -5,6 +5,11 @@ The plan these releases implement is [BUILD-PLAN.md](BUILD-PLAN.md); the current
 and how to work on it is [documentation/PROJECT-STATUS.md](documentation/PROJECT-STATUS.md).
 Release downloads: <https://github.com/dave-patrick/Quantos/releases>.
 
+## 0.3.5 — 2026-12-07 (build 2026.07.12.62)
+
+- **Branding:**
+  - The app icon (Windows `.ico`, Android launcher/browser PNGs and the master SVG) now has a transparent background: the dark rounded-square tile is removed and the glowing Q mark stands on its own.
+
 ## 0.3.4 — 2026-12-04 (build 2026.04.12.60)
 
 - **Windows client:**

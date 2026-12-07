@@ -1,5 +1,9 @@
 # Handover: working on Quantos with its owner
 
+## Version 0.3.5 (2026-12-07, build 2026.07.12.62)
+
+Made the Quantos app icon background transparent by removing the dark rounded-square tile from `brand/quantos-icon.svg` and `frontend/src/assets/quantos-icon.svg`, and regenerating the 512px PNGs (`android/Resources/drawable/quantos_icon.png`, `frontend/public/brand/quantos-icon.png`) and `src/Quantos.Client/Assets/quantos.ico`. Bumped version to `0.3.5` (`305` on Android) / build `2026.07.12.62`, updated `CHANGELOG.md`, verified tests (195/195 Vitest, 374/374 `Quantos.Tests`, 11/11 `Quantos.Client.Tests`), built and staged locally, and pushed `main` + tag `v0.3.5`.
+
 ## Version 0.3.4 (2026-12-04, build 2026.04.12.60)
 
 Replaced the OS mutex single-instance check in `src/Quantos.Client/Program.cs` with a responsive named-pipe handshake (`Quantos.Client.Show.<UserName>`) + `tests/Quantos.Client.Tests/SingleInstanceTests.cs` (2/2 passed), so a stuck/zombie OS process holding the old mutex can no longer block launching Quantos. Bumped version to `0.3.4` (`304`) / `2026.04.12.60`, staged locally, and tagged `v0.3.4`.
