@@ -1,17 +1,264 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="publisher" content="Atomic 22 Industries"><meta name="description" content="Quantos — tools from Atomic 22 Industries. Features, documentation and project availability."><meta name="theme-color" content="#0c131d"><title>Quantos · Atomic 22 Industries</title><link rel="stylesheet" href="style.css?v=faithful-3"></head><body><a class="skip" href="#main">Skip to content</a><header><a class="publisher" href="https://dave-patrick.github.io/JetPane/apps/">Atomic 22 Industries</a><nav aria-label="Main navigation"><a href="https://dave-patrick.github.io/JetPane/apps/">All apps</a><a href="help.html">Help</a><a href="https://github.com/dave-patrick/Quantos">GitHub</a></nav></header><main id="main" class="quantos-main"><section class="quantos-hero"><div class="quantos-copy"><span class="badge">Planned project</span><h1>Quantos</h1><p class="quantos-tagline">Ideas, with connections.</p><p class="lead">A local-first productivity workspace for people who think in notes, tasks, projects and people—all connected, in plain text.</p><div class="quantos-links"><a href="https://github.com/dave-patrick/Quantos/blob/main/BUILD-PLAN.md">Read the build plan <span aria-hidden="true">→</span></a><a href="https://github.com/dave-patrick/Quantos">View repository <span aria-hidden="true">→</span></a></div><p class="caption">A planned design. No application build is available yet.</p></div><div class="object-constellation"><svg class="connections" viewBox="0 0 440 700" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M220 173V568M220 173C220 255 95 205 95 295M220 173C220 250 345 215 345 295M95 410H345M95 410L220 568L345 410M95 410L220 205L345 410"/></g><g fill="currentColor"><circle cx="220" cy="205" r="5"/><circle cx="95" cy="295" r="4"/><circle cx="345" cy="295" r="4"/><circle cx="220" cy="410" r="5"/><circle cx="220" cy="568" r="5"/></g></svg><button class="notebook node-project" data-node="Project" aria-pressed="false"><span class="binding" aria-hidden="true"></span><strong>Project</strong><span class="node-fields"><span>Goals</span><span>Notes</span><span>Tasks</span><span>People</span><span>Related</span></span></button><button class="notebook node-note" data-node="Note" aria-pressed="true"><span class="binding" aria-hidden="true"></span><strong>Note</strong><span class="node-fields"><span>Ideas</span><span>References</span><span>Links</span><span>Backlinks</span></span></button><button class="notebook node-task" data-node="Task" aria-pressed="false"><span class="binding" aria-hidden="true"></span><strong>Task</strong><span class="node-fields"><span>Description</span><span>Status</span><span>Assignee</span><span>Due date</span><span>Related</span></span></button><button class="notebook node-person" data-node="Person" aria-pressed="false"><span class="binding" aria-hidden="true"></span><strong>Person</strong><span class="node-fields"><span>Notes</span><span>Projects</span><span>Tasks</span><span>Contacts</span><span>Related</span></span></button><p class="diagram-caption">Select an object to explore the example.</p></div><div class="source-specimens"><div class="source-pane"><div class="source-title"><strong>Markdown</strong><span>quantos.md</span></div><pre><code><span class="code-blue"># Quantos</span>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="publisher" content="Atomic 22 Industries">
+<meta name="description" content="Quantos is a local-first workspace for notes, tasks, projects and people. Everything is a plain Markdown file in a folder you choose. Free for Windows, Android and the browser.">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b1220">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f7fb">
+<meta property="og:title" content="Quantos: ideas, with connections">
+<meta property="og:description" content="Notes, tasks, projects and people, kept as plain Markdown files you own.">
+<meta property="og:image" content="https://dave-patrick.github.io/Quantos/assets/quantos-icon.svg">
+<title>Quantos: notes, tasks and projects in plain Markdown</title>
+<link rel="icon" href="assets/quantos-icon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/ChakraPetch-Bold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="assets/fonts/SourceSans3.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css?v=2026-12-09">
+<script>document.documentElement.classList.add("js")</script>
+<script src="site.js?v=2026-12-09" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
 
-Ideas, with connections.
+<header class="top">
+  <div class="top-inner">
+    <a class="brand" href="./" aria-label="Quantos home">
+      <span class="wordmark" role="img" aria-label="Quantos"></span>
+    </a>
+    <nav aria-label="Main">
+      <a href="#features">Features</a>
+      <a href="#everywhere">Devices</a>
+      <a href="#new">What's new</a>
+      <a href="help.html">Help</a>
+      <a href="https://github.com/dave-patrick/Quantos">GitHub</a>
+    </nav>
+    <a class="btn small" href="#download">Download</a>
+  </div>
+</header>
 
-Link notes, tasks, projects
-and people in a planned
-local-first workspace.
+<main id="main">
 
-- Capture ideas
-- Turn them into tasks
-- Connect the work</code></pre></div><div class="source-pane"><div class="source-title"><strong>YAML</strong><span id="source-file">note.yaml</span></div><pre id="node-source" aria-live="polite">id: connected-idea
-title: A connected idea
-type: note
-status: example
+  <!-- Hero: the file and the app, side by side -->
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <p class="tagline">Ideas, with connections.</p>
+      <h1 id="hero-title">Your notes, tasks and projects, kept as plain files you own.</h1>
+      <p class="lead">Quantos links what you write to what you need to do and who it involves. Every page is a Markdown file in a folder you choose, so your work stays readable in any editor, on any device, for as long as you want it.</p>
+      <div class="actions">
+        <a class="btn" href="https://github.com/dave-patrick/Quantos/releases/latest">Download for Windows</a>
+        <a class="btn ghost" href="#download">Android and other options</a>
+      </div>
+      <p class="fine">Version 0.3.5, released 7 December 2026. Free and open source (MIT). No account needed.</p>
+    </div>
 
-links:
-  - '[[project:reading-space]]'</pre></div><p class="caption">Illustrative objects and schema from the proposed direction.</p></div></section><section class="details"><article><h2>Plain files.<br>Structured possibilities.</h2><p>The approved plan combines free writing, YAML frontmatter, linked objects and structured views. Your files should remain readable outside the app.</p></article><article><h3>Honest about what is next.</h3><p>This repository holds a planned project. There is no application build to download yet. The initial plan targets a single-user, offline-capable Windows workspace; hosting and synchronisation belong to later phases.</p></article></section><section class="explanation"><div class="explanation-intro"><h2>The plan: connected objects, readable files.</h2><p class="lead">Quantos is planned as a local-first productivity workspace where notes, tasks, projects and people can be linked without giving up ordinary Markdown files.</p></div><ol class="walkthrough"><li><h3>Write freely</h3><p>Capture a note in Markdown. The plan adds YAML frontmatter for structured fields, so a document can carry a type and useful properties while remaining readable outside the app.</p></li><li><h3>Connect the work</h3><p>Link a note to its project, a task to its source and a person to related work. The intended model treats each object as a node, with writing and structured views using the same underlying files.</p></li><li><h3>Choose the right view</h3><p>The planned workspace combines free writing with views of tasks, projects and other object types. The initial scope is single-user and offline-capable; hosting, synchronisation and multi-user work belong to later phases.</p></li></ol><div class="practical"><h3>Project status</h3><p>This is a build plan, not a released application. The initial architecture targets a local .NET backend with a shared web interface and portable Windows client. No downloadable build, sign-up service or built-in AI is being advertised here.</p><a href="https://github.com/dave-patrick/Quantos/blob/main/BUILD-PLAN.md">Explore the approved build plan</a></div></section></main><footer><span>Published by Atomic 22 Industries</span><div class="resources"><a href="help.html">Help &amp; availability</a><a href="https://github.com/dave-patrick/Quantos">Source &amp; documentation</a></div></footer><script src="site.js?v=faithful-3" defer></script></body></html>
+    <figure class="demo" aria-labelledby="demo-caption">
+      <div class="demo-window">
+        <div class="demo-bar">
+          <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="demo-file">Quarterly planning.md</span>
+        </div>
+        <div class="demo-panes">
+          <pre class="source" aria-label="The file on disk"><code><span style="--i:0" class="l fm">---</span><span style="--i:1" class="l fm">title: Quarterly planning</span><span style="--i:2" class="l fm">type: project</span><span style="--i:3" class="l fm">status: Active</span><span style="--i:4" class="l fm">---</span><span style="--i:5" class="l h"># Quarterly planning</span><span style="--i:6" class="l">Kick-off with <b class="wl">[[Maya Chen]]</b> on Monday.</span><span style="--i:7" class="l" data-src="0">- <b class="box">[ ]</b> Draft the budget <b class="tok">due:fri !1</b></span><span style="--i:8" class="l" data-src="1">- <b class="box">[x]</b> Book the room</span><span style="--i:9" class="l" data-src="2">- <b class="box">[ ]</b> Review numbers <b class="tok">every week</b></span></code></pre>
+          <div class="rendered" aria-label="The same file in Quantos">
+            <p class="r-type" style="--i:0"><span class="chip">project</span> <span class="chip ok">Active</span></p>
+            <h2 class="r-title" style="--i:1">Quarterly planning</h2>
+            <p class="r-line" style="--i:2">Kick-off with <a class="link" href="#features" tabindex="-1">Maya Chen</a> on Monday.</p>
+            <ul class="r-tasks" style="--i:3">
+              <li><label><input type="checkbox" data-task="0"> <span>Draft the budget</span></label> <span class="chip p1">Fri</span></li>
+              <li><label><input type="checkbox" data-task="1" checked> <span>Book the room</span></label></li>
+              <li><label><input type="checkbox" data-task="2"> <span>Review numbers</span></label> <span class="chip">Weekly</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <figcaption id="demo-caption">Try it: tick a task on the right and watch the file on the left change. That file is all Quantos saves.</figcaption>
+    </figure>
+  </section>
+
+  <!-- Features with a vault-style index -->
+  <section class="features" id="features" aria-labelledby="features-title">
+    <h2 id="features-title" class="section-title">Everything connects, nothing is locked in.</h2>
+    <div class="vault">
+      <nav class="tree" aria-label="Features">
+        <p class="tree-root">Vault</p>
+        <ul>
+          <li><a href="#f-writing">Writing</a></li>
+          <li><a href="#f-tasks">Tasks and planning</a></li>
+          <li><a href="#f-structure">Structure</a></li>
+          <li><a href="#f-safety">Your files, safe</a></li>
+          <li><a href="#f-agents">AI agents and automation</a></li>
+          <li><a href="#f-look">Make it yours</a></li>
+        </ul>
+      </nav>
+
+      <div class="folders">
+        <article id="f-writing" class="folder">
+          <h3>Writing</h3>
+          <p>A fast Markdown editor that stays out of your way. Type <kbd>/</kbd> for headings, tables, callouts and tasks. Type <kbd>[[</kbd> to link another note; links keep working when notes are renamed or moved, and every note shows what links back to it.</p>
+          <ul class="ticks">
+            <li>Daily notes, tabs and split panes</li>
+            <li>Collapsible headings and synced blocks</li>
+            <li>Offline spell check in US and UK English</li>
+            <li>Clickable web links and a full right-click menu</li>
+          </ul>
+        </article>
+
+        <article id="f-tasks" class="folder">
+          <h3>Tasks and planning</h3>
+          <p>Write <code>- [ ] Call Sam</code> in any note and it becomes a real task, in sync both ways. Quick add understands plain words, so you can type a whole task in one line.</p>
+          <div class="quickadd">
+            <label for="qa-input">Try quick add</label>
+            <input id="qa-input" type="text" value="Call Sam due:fri !2 ~30m #client every week" spellcheck="false" autocomplete="off">
+            <output for="qa-input" class="qa-out" aria-live="polite"></output>
+          </div>
+          <ul class="ticks">
+            <li>Repeating tasks: daily, weekdays, monthly, or your own rule</li>
+            <li>Gantt timeline, sprints, goals and a focus timer</li>
+            <li>Optional two-way sync with Google Tasks</li>
+          </ul>
+        </article>
+
+        <article id="f-structure" class="folder">
+          <h3>Structure</h3>
+          <p>Give notes a shape when you want one. Supertags add fields to anything tagged with them, so <code>#project</code> can carry a status and an owner. Queries pull matching notes and tasks into a live list inside any page.</p>
+          <ul class="ticks">
+            <li>Notes, people, projects, events, goals and your own types</li>
+            <li>Separate workspaces with their own tags</li>
+            <li>Link existing Markdown folders without moving them</li>
+          </ul>
+        </article>
+
+        <article id="f-safety" class="folder">
+          <h3>Your files, safe</h3>
+          <p>Your vault is an ordinary folder. Copy it to back it up, open it in any editor, and keep using it if you ever stop using Quantos.</p>
+          <ul class="ticks">
+            <li>Version history for every note</li>
+            <li>Trash with undo, plus scheduled backups</li>
+            <li>Works offline; when two devices edit at once, both versions are kept for you to review</li>
+          </ul>
+        </article>
+
+        <article id="f-agents" class="folder">
+          <h3>AI agents and automation</h3>
+          <p>Connect Claude, Cursor, Codex and other AI tools through the built-in MCP server. A new agent can only read until you give it more, and you approve every permission yourself. Agents can never run commands or delete for good without you.</p>
+          <ul class="ticks">
+            <li><code>quantos-cli</code> for scripts: search, capture, add tasks</li>
+            <li>Plugins and rule-based automations with their own permissions</li>
+          </ul>
+        </article>
+
+        <article id="f-look" class="folder">
+          <h3>Make it yours</h3>
+          <p>Light and dark themes, accent colours, three density settings and a colour picker for every part of the interface, with a live preview while you choose.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- One vault, every device -->
+  <section class="everywhere" id="everywhere" aria-labelledby="everywhere-title">
+    <div class="ew-copy">
+      <h2 id="everywhere-title" class="section-title">One vault on every device.</h2>
+      <p class="lead">The same Quantos runs on your PC, your phone and in your browser. To keep devices in step, run your own small sync server. Nothing goes through anyone else's cloud.</p>
+      <ul class="ew-list">
+        <li data-hub="windows"><strong>Windows app</strong><span>No install and no admin rights. Unzip and start. Tray icon, global shortcuts and automatic updates.</span></li>
+        <li data-hub="android"><strong>Android app</strong><span>Phone and tablet layouts with quick capture, daily notes and tasks, working offline.</span></li>
+        <li data-hub="browser"><strong>Browser</strong><span>Open the same workspace in Chrome, Edge or Firefox on the same PC.</span></li>
+        <li data-hub="server"><strong>Your own server</strong><span>Optional. Syncs devices over HTTPS. Runs happily on a free-tier cloud machine, such as Google Cloud.</span></li>
+        <li data-hub="agents"><strong>AI agents</strong><span>Connect over MCP on your PC or through your server, with permissions you control.</span></li>
+      </ul>
+    </div>
+    <div class="hub" aria-hidden="true">
+      <svg viewBox="0 0 400 400">
+        <g class="spokes">
+          <path id="s-windows" d="M200 200 L200 52"/>
+          <path id="s-android" d="M200 200 L341 154"/>
+          <path id="s-browser" d="M200 200 L287 320"/>
+          <path id="s-server" d="M200 200 L113 320"/>
+          <path id="s-agents" d="M200 200 L59 154"/>
+        </g>
+        <circle class="ring" cx="200" cy="200" r="148"/>
+        <g class="nodes">
+          <g data-node="windows"><circle cx="200" cy="52" r="11"/><text x="200" y="26">Windows</text></g>
+          <g data-node="android"><circle cx="341" cy="154" r="11"/><text x="341" y="128">Android</text></g>
+          <g data-node="browser"><circle cx="287" cy="320" r="11"/><text x="287" y="354">Browser</text></g>
+          <g data-node="server"><circle cx="113" cy="320" r="11"/><text x="113" y="354">Server</text></g>
+          <g data-node="agents"><circle cx="59" cy="154" r="11"/><text x="59" y="128">Agents</text></g>
+        </g>
+        <g class="core">
+          <circle cx="200" cy="200" r="58"/>
+          <text x="200" y="196">Your vault</text>
+          <text x="200" y="216" class="sub">*.md files</text>
+        </g>
+        <circle class="pulse" r="5" cx="200" cy="200"/>
+      </svg>
+    </div>
+  </section>
+
+  <!-- Release history -->
+  <section class="new" id="new" aria-labelledby="new-title">
+    <h2 id="new-title" class="section-title">What's new</h2>
+    <ol class="releases">
+      <li>
+        <h3><span class="ver">0.3.5</span> <time datetime="2026-12-07">7 December 2026</time></h3>
+        <p>A cleaner app icon: the glowing Q now stands on its own, without the dark tile behind it.</p>
+      </li>
+      <li>
+        <h3><span class="ver">0.3.4</span> <time datetime="2026-12-04">4 December 2026</time></h3>
+        <p>Quantos always opens on Windows, even if an earlier copy stopped responding.</p>
+      </li>
+      <li>
+        <h3><span class="ver">0.3.3</span> <time datetime="2026-12-01">1 December 2026</time></h3>
+        <p>A full right-click menu in the editor, clickable web links, tidier spacing, and a fix for maximised windows on multi-monitor setups.</p>
+      </li>
+      <li>
+        <h3><span class="ver">0.3.2</span> <time datetime="2026-11-24">24 November 2026</time></h3>
+        <p>Proper repeating tasks: every N days, weeks, months or years, specific weekdays, end dates, and a preview of the next one.</p>
+      </li>
+      <li>
+        <h3><span class="ver">0.3.1</span> <time datetime="2026-11-11">11 November 2026</time></h3>
+        <p>Pick your own colour for every part of the interface, with a live preview. Plus security hardening and faster large vaults.</p>
+      </li>
+    </ol>
+    <p><a href="https://github.com/dave-patrick/Quantos/blob/main/CHANGELOG.md">Read the full changelog</a></p>
+  </section>
+
+  <!-- Download -->
+  <section class="download" id="download" aria-labelledby="download-title">
+    <h2 id="download-title" class="section-title">Get Quantos</h2>
+    <div class="platforms">
+      <div class="platform main">
+        <h3>Windows</h3>
+        <p>Version 0.3.5 for 64-bit Windows. A 110 MB ZIP: unzip it anywhere and double-click <em>Start Quantos</em>. It also opens in your browser, and updates itself from <em>Settings › Updates</em>.</p>
+        <a class="btn" href="https://github.com/dave-patrick/Quantos/releases/latest">Download for Windows</a>
+      </div>
+      <div class="platform">
+        <h3>Android</h3>
+        <p>Version 0.3.2 for Android 8 or later (64-bit ARM phones and tablets). Install the APK from the release page.</p>
+        <a class="btn ghost" href="https://github.com/dave-patrick/Quantos/releases/tag/v0.3.2">Get the Android app</a>
+      </div>
+      <div class="platform">
+        <h3>Sync server</h3>
+        <p>Optional. Keep your PC and phone in step through a server you run yourself, on Linux or Docker.</p>
+        <a class="btn ghost" href="https://github.com/dave-patrick/Quantos/blob/main/documentation/SERVER.md">Read the server guide</a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="foot-inner">
+    <p>Published by <a href="https://dave-patrick.github.io/JetPane/apps/">Atomic 22 Industries</a>.</p>
+    <nav aria-label="Footer">
+      <a href="help.html">Help</a>
+      <a href="https://github.com/dave-patrick/Quantos/blob/main/documentation/USER-GUIDE.md">User guide</a>
+      <a href="https://github.com/dave-patrick/Quantos">Source code</a>
+      <a href="https://dave-patrick.github.io/JetPane/apps/">All apps</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>
