@@ -2,7 +2,7 @@
 
 ## Website rebuilt (2026-12-09)
 
-`site/` (GitHub Pages) rewritten: the old page still called Quantos a "planned project". It now shows the real app at 0.3.5: a live hero demo (Markdown file beside the rendered note; ticking a task rewrites the file line), a live quick-add parser, features, a devices hub (Windows, Android, browser, own sync server, MCP agents), release history and downloads (Windows 0.3.5; Android APK is still 0.3.2, the latest release that carries one). Follows system light/dark; motion is off under reduced-motion. `help.html` is now a getting-started guide. Removed the unused desk photo and Lexend font. **When publishing a release, update the version, date and "What's new" list in `site/index.html`.** Checked in headless Chrome at 1440px (light and dark) and 390px; not checked in Safari or Firefox.
+`site/` (GitHub Pages) rewritten: the old page still called Quantos a "planned project". It now shows the real app at 0.3.5: a live hero demo (Markdown file beside the rendered note; ticking a task rewrites the file line), a live quick-add parser, features, a devices hub (Windows, Android, browser, own sync server, MCP agents), release history and downloads (Windows 0.3.5; Android APK was 0.3.2 at the time; 0.3.5 APK added the same day). Follows system light/dark; motion is off under reduced-motion. `help.html` is now a getting-started guide. Removed the unused desk photo and Lexend font. **When publishing a release, update the version, date and "What's new" list in `site/index.html`.** Checked in headless Chrome at 1440px (light and dark) and 390px; not checked in Safari or Firefox.
 
 ## Version 0.3.5 (2026-12-07, build 2026.07.12.62)
 
