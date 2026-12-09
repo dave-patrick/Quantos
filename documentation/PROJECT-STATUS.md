@@ -2,7 +2,9 @@
 
 ## Website rebuilt (2026-12-09)
 
-`site/` (GitHub Pages) rewritten: the old page still called Quantos a "planned project". It now shows the real app at 0.3.5: a live hero demo (Markdown file beside the rendered note; ticking a task rewrites the file line), a live quick-add parser, features, a devices hub (Windows, Android, browser, own sync server, MCP agents), release history and downloads (Windows 0.3.5; Android APK is still 0.3.2, the latest release that carries one). Follows system light/dark; motion is off under reduced-motion. `help.html` is now a getting-started guide. Removed the unused desk photo and Lexend font. **When publishing a release, update the version, date and "What's new" list in `site/index.html`.** Checked in headless Chrome at 1440px (light and dark) and 390px; not checked in Safari or Firefox.
+Second pass the same day: header uses the real wordmark (inline SVG, coloured Q), features cover the whole user guide (writing, planning, views, AI and MCP, files, appearance) with real screenshots in `site/assets/shots/` taken with the dev harness on an invented demo vault (projects Quarterly planning, Website relaunch, Garden redesign; people Maya Chen, Sam Ortiz, Priya Nair, Leo Park), plus authored illustrations. Android download links straight to the 0.3.5 APK.
+
+`site/` (GitHub Pages) rewritten: the old page still called Quantos a "planned project". It now shows the real app at 0.3.5: a live hero demo (Markdown file beside the rendered note; ticking a task rewrites the file line), a live quick-add parser, features, a devices hub (Windows, Android, browser, own sync server, MCP agents), release history and downloads (Windows and Android 0.3.5). Follows system light/dark; motion is off under reduced-motion. `help.html` is now a getting-started guide. Removed the unused desk photo and Lexend font. **When publishing a release, update the version, date and "What's new" list in `site/index.html`.** Checked in headless Chrome at 1440px (light and dark) and 390px; not checked in Safari or Firefox.
 
 ## Version 0.3.5 (2026-12-07, build 2026.07.12.62)
 

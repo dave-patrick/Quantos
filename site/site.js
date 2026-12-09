@@ -1,4 +1,4 @@
-// Quantos website: three small interactions. Everything works without this file; it only adds life.
+// Quantos website: small interactions. Everything works without this file; it only adds life.
 (() => {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -44,44 +44,4 @@
   }
   if (input && out) { input.addEventListener('input', parse); parse(); }
 
-  // 3. Feature index follows the reader.
-  const links = [...document.querySelectorAll('.tree a')];
-  const map = new Map(links.map((a) => [a.getAttribute('href').slice(1), a]));
-  const seen = new IntersectionObserver((entries) => {
-    entries.forEach((e) => {
-      if (!e.isIntersecting) return;
-      links.forEach((a) => a.removeAttribute('aria-current'));
-      map.get(e.target.id)?.setAttribute('aria-current', 'true');
-    });
-  }, { rootMargin: '-40% 0px -55% 0px' });
-  map.forEach((_, id) => { const el = document.getElementById(id); if (el) seen.observe(el); });
-
-  // 4. Devices hub: pointing at a device lights its connection to the vault.
-  const svg = document.querySelector('.hub svg');
-  const pulse = svg?.querySelector('.pulse');
-  let anim;
-  function light(key, quiet) {
-    svg.querySelectorAll('.on').forEach((n) => n.classList.remove('on'));
-    document.querySelectorAll('.ew-list li').forEach((li) => li.classList.toggle('on', li.dataset.hub === key));
-    anim?.cancel();
-    if (!key) return;
-    const spoke = svg.querySelector('#s-' + key);
-    spoke.classList.add('on');
-    svg.querySelector(`[data-node="${key}"]`).classList.add('on');
-    if (!quiet && !reduce.matches && pulse && CSS.supports('offset-path', 'path("M0 0")')) {
-      pulse.style.offsetPath = `path("${spoke.getAttribute('d')}")`;
-      pulse.setAttribute('cx', 0); pulse.setAttribute('cy', 0);
-      anim = pulse.animate(
-        [{ offsetDistance: '100%', opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 1, offset: .8 }, { offsetDistance: '0%', opacity: 0 }],
-        { duration: 1400, iterations: 3, easing: 'ease-in-out' }
-      );
-    }
-  }
-  if (svg) {
-    document.querySelectorAll('.ew-list li').forEach((li) => {
-      li.addEventListener('pointerenter', () => light(li.dataset.hub));
-    });
-    document.querySelector('.ew-list').addEventListener('pointerleave', () => light(null));
-    light('windows', true);
-  }
 })();
