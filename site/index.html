@@ -1,17 +1,456 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="publisher" content="Atomic 22 Industries"><meta name="description" content="Quantos — tools from Atomic 22 Industries. Features, documentation and project availability."><meta name="theme-color" content="#0c131d"><title>Quantos · Atomic 22 Industries</title><link rel="stylesheet" href="style.css?v=faithful-3"></head><body><a class="skip" href="#main">Skip to content</a><header><a class="publisher" href="https://dave-patrick.github.io/JetPane/apps/">Atomic 22 Industries</a><nav aria-label="Main navigation"><a href="https://dave-patrick.github.io/JetPane/apps/">All apps</a><a href="help.html">Help</a><a href="https://github.com/dave-patrick/Quantos">GitHub</a></nav></header><main id="main" class="quantos-main"><section class="quantos-hero"><div class="quantos-copy"><span class="badge">Planned project</span><h1>Quantos</h1><p class="quantos-tagline">Ideas, with connections.</p><p class="lead">A local-first productivity workspace for people who think in notes, tasks, projects and people—all connected, in plain text.</p><div class="quantos-links"><a href="https://github.com/dave-patrick/Quantos/blob/main/BUILD-PLAN.md">Read the build plan <span aria-hidden="true">→</span></a><a href="https://github.com/dave-patrick/Quantos">View repository <span aria-hidden="true">→</span></a></div><p class="caption">A planned design. No application build is available yet.</p></div><div class="object-constellation"><svg class="connections" viewBox="0 0 440 700" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M220 173V568M220 173C220 255 95 205 95 295M220 173C220 250 345 215 345 295M95 410H345M95 410L220 568L345 410M95 410L220 205L345 410"/></g><g fill="currentColor"><circle cx="220" cy="205" r="5"/><circle cx="95" cy="295" r="4"/><circle cx="345" cy="295" r="4"/><circle cx="220" cy="410" r="5"/><circle cx="220" cy="568" r="5"/></g></svg><button class="notebook node-project" data-node="Project" aria-pressed="false"><span class="binding" aria-hidden="true"></span><strong>Project</strong><span class="node-fields"><span>Goals</span><span>Notes</span><span>Tasks</span><span>People</span><span>Related</span></span></button><button class="notebook node-note" data-node="Note" aria-pressed="true"><span class="binding" aria-hidden="true"></span><strong>Note</strong><span class="node-fields"><span>Ideas</span><span>References</span><span>Links</span><span>Backlinks</span></span></button><button class="notebook node-task" data-node="Task" aria-pressed="false"><span class="binding" aria-hidden="true"></span><strong>Task</strong><span class="node-fields"><span>Description</span><span>Status</span><span>Assignee</span><span>Due date</span><span>Related</span></span></button><button class="notebook node-person" data-node="Person" aria-pressed="false"><span class="binding" aria-hidden="true"></span><strong>Person</strong><span class="node-fields"><span>Notes</span><span>Projects</span><span>Tasks</span><span>Contacts</span><span>Related</span></span></button><p class="diagram-caption">Select an object to explore the example.</p></div><div class="source-specimens"><div class="source-pane"><div class="source-title"><strong>Markdown</strong><span>quantos.md</span></div><pre><code><span class="code-blue"># Quantos</span>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="publisher" content="Atomic 22 Industries">
+<meta name="description" content="Quantos is a local-first workspace for notes, tasks, projects and people. Everything is a plain Markdown file in a folder you choose. Free for Windows, Android and the browser.">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b1220">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f7fb">
+<meta property="og:title" content="Quantos: ideas, with connections">
+<meta property="og:description" content="Notes, tasks, projects and people, kept as plain Markdown files you own.">
+<meta property="og:image" content="https://dave-patrick.github.io/Quantos/assets/quantos-icon.svg">
+<title>Quantos: notes, tasks and projects in plain Markdown</title>
+<link rel="icon" href="assets/quantos-icon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/ChakraPetch-Bold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="assets/fonts/SourceSans3.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css?v=2026-12-09">
+<script>document.documentElement.classList.add("js")</script>
+<script src="site.js?v=2026-12-09" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></symbol><symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol><symbol id="i-calendar" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol><symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></symbol><symbol id="i-gantt" viewBox="0 0 24 24"><path d="M4 3v18M7 6h8M10 12h10M8 18h6"/></symbol><symbol id="i-target" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 11h.01"/></symbol><symbol id="i-timer" viewBox="0 0 24 24"><path d="M12 6a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 10v4M9 2h6"/></symbol><symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol><symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4"/></symbol><symbol id="i-table" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 10h18M3 15h18M9 5v14"/></symbol><symbol id="i-kanban" viewBox="0 0 24 24"><path d="M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z"/></symbol><symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></symbol><symbol id="i-graph" viewBox="0 0 24 24"><path d="M6 6a2 2 0 1 0 0 .01M18 6a2 2 0 1 0 0 .01M12 18a2 2 0 1 0 0 .01M7.5 7.5l3.5 9M16.5 7.5l-3.5 9M8 6h8"/></symbol><symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></symbol><symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 3l1.8 4.6L18 9.5l-4.2 1.9L12 16l-1.8-4.6L6 9.5l4.2-1.9zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol><symbol id="i-terminal" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM7 9l3 3-3 3M12 15h5"/></symbol><symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M10 4a2 2 0 1 1 4 0v2h4v4h-2a2 2 0 1 0 0 4h2v4h-4v-2a2 2 0 1 0-4 0v2H6v-4H4a2 2 0 1 1 0-4h2V6h4z"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></symbol><symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol><symbol id="i-archive" viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/></symbol><symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M6 11l6 6 6-6M4 21h16"/></symbol><symbol id="i-globe" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3"/></symbol><symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></symbol><symbol id="i-sun" viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol><symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 13a9 9 0 1 1-10-10 7 7 0 0 0 10 10z"/></symbol><symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M14 4v4M4 12h4M12 12h8M8 10v4M4 18h12M16 16v4"/></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></symbol><symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V3h9l9 9-9 9zM7.5 7.5h.01"/></symbol><symbol id="i-user" viewBox="0 0 24 24"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21a8 8 0 0 1 16 0"/></symbol><symbol id="i-briefcase" viewBox="0 0 24 24"><path d="M3 7h18v13H3zM8 7V4h8v3M3 13h18"/></symbol><symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></symbol><symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4zM20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2"/></symbol><symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3 13h5l2 3h4l2-3h5M5 5h14l2 8v6H3v-6z"/></symbol><symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"/></symbol><symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></symbol><symbol id="i-split" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM12 4v16"/></symbol><symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></symbol><symbol id="i-database" viewBox="0 0 24 24"><path d="M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol><symbol id="i-phone" viewBox="0 0 24 24"><path d="M7 2h10v20H7zM11 18h2"/></symbol><symbol id="i-monitor" viewBox="0 0 24 24"><path d="M3 4h18v12H3zM8 20h8M12 16v4"/></symbol></svg>
 
-Ideas, with connections.
+<header class="top">
+  <div class="top-inner">
+    <a class="brand" href="./" aria-label="Quantos home">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 105.9 609.36 128" class="wordmark" aria-hidden="true" focusable="false">
+  
+  <g fill="currentColor">
+    <g transform="translate(0 109.9) scale(0.12738853503184713) translate(-155 -155)">
+        <defs>
+          <linearGradient id="bgGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#282930" />
+            <stop offset="25%" stop-color="#202127" />
+            <stop offset="65%" stop-color="#121317" />
+            <stop offset="100%" stop-color="#090a0d" />
+          </linearGradient>
+          <linearGradient id="squircleRim" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.18" />
+            <stop offset="35%" stop-color="#ffffff" stop-opacity="0.03" />
+            <stop offset="75%" stop-color="#000000" stop-opacity="0.35" />
+            <stop offset="100%" stop-color="#000000" stop-opacity="0.75" />
+          </linearGradient>
+          <radialGradient id="dotAmbient" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#0094ff" stop-opacity="0.75" />
+            <stop offset="35%" stop-color="#0077ff" stop-opacity="0.4" />
+            <stop offset="70%" stop-color="#0055ff" stop-opacity="0.12" />
+            <stop offset="100%" stop-color="#0033ff" stop-opacity="0" />
+          </radialGradient>
+          <linearGradient id="outerArcGrad" x1="80%" y1="5%" x2="20%" y2="95%">
+            <stop offset="0%" stop-color="#00e5ff" />
+            <stop offset="15%" stop-color="#00c0ff" />
+            <stop offset="45%" stop-color="#0088ff" />
+            <stop offset="80%" stop-color="#0072ff" />
+            <stop offset="100%" stop-color="#00a2ff" />
+          </linearGradient>
+          <linearGradient id="outerArcTube" x1="75%" y1="10%" x2="25%" y2="90%">
+            <stop offset="0%" stop-color="#8ceeff" stop-opacity="0.85" />
+            <stop offset="25%" stop-color="#38c8ff" stop-opacity="0.6" />
+            <stop offset="60%" stop-color="#0099ff" stop-opacity="0.2" />
+            <stop offset="100%" stop-color="#60d0ff" stop-opacity="0.75" />
+          </linearGradient>
+          <linearGradient id="rightArcGrad" x1="20%" y1="0%" x2="80%" y2="100%">
+            <stop offset="0%" stop-color="#00e5ff" />
+            <stop offset="35%" stop-color="#00aeff" />
+            <stop offset="70%" stop-color="#007eff" />
+            <stop offset="100%" stop-color="#0066ee" />
+          </linearGradient>
+          <linearGradient id="rightArcTube" x1="20%" y1="0%" x2="80%" y2="100%">
+            <stop offset="0%" stop-color="#99f0ff" stop-opacity="0.9" />
+            <stop offset="40%" stop-color="#38c8ff" stop-opacity="0.6" />
+            <stop offset="100%" stop-color="#0077ff" stop-opacity="0.2" />
+          </linearGradient>
+          <linearGradient id="innerArcGrad" x1="80%" y1="0%" x2="20%" y2="100%">
+            <stop offset="0%" stop-color="#00e0ff" />
+            <stop offset="45%" stop-color="#0090ff" />
+            <stop offset="100%" stop-color="#0066ee" />
+          </linearGradient>
+          <linearGradient id="innerArcTube" x1="80%" y1="0%" x2="20%" y2="100%">
+            <stop offset="0%" stop-color="#a0f2ff" stop-opacity="0.85" />
+            <stop offset="40%" stop-color="#40c8ff" stop-opacity="0.5" />
+            <stop offset="100%" stop-color="#0077ee" stop-opacity="0.1" />
+          </linearGradient>
+          <radialGradient id="sphereGrad" cx="33%" cy="28%" r="68%">
+            <stop offset="0%" stop-color="#e6faff" />
+            <stop offset="18%" stop-color="#6be0ff" />
+            <stop offset="48%" stop-color="#0099ff" />
+            <stop offset="78%" stop-color="#005ad4" />
+            <stop offset="92%" stop-color="#003ca0" />
+            <stop offset="100%" stop-color="#002470" />
+          </radialGradient>
+          <linearGradient id="backCardGrad" x1="10%" y1="0%" x2="90%" y2="100%">
+            <stop offset="0%" stop-color="#0066ee" />
+            <stop offset="40%" stop-color="#0050d4" />
+            <stop offset="100%" stop-color="#00359e" />
+          </linearGradient>
+          <linearGradient id="midCardGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#0099ff" />
+            <stop offset="40%" stop-color="#0080f0" />
+            <stop offset="100%" stop-color="#005ada" />
+          </linearGradient>
+          <linearGradient id="frontCardGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#30323a" />
+            <stop offset="30%" stop-color="#282a31" />
+            <stop offset="70%" stop-color="#202227" />
+            <stop offset="100%" stop-color="#16171b" />
+          </linearGradient>
+          <linearGradient id="cardBevelGrad" x1="0%" y1="0%" x2="100%" y2="25%">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.35" />
+            <stop offset="45%" stop-color="#ffffff" stop-opacity="0.12" />
+            <stop offset="100%" stop-color="#ffffff" stop-opacity="0.02" />
+          </linearGradient>
+          <linearGradient id="checkboxGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#00d2ff" />
+            <stop offset="100%" stop-color="#0077ff" />
+          </linearGradient>
+          <linearGradient id="pillGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#ffffff" />
+            <stop offset="60%" stop-color="#f2f4f7" />
+            <stop offset="100%" stop-color="#dde1e8" />
+          </linearGradient>
+        </defs>
+        <g id="Arcs">
+          <path d="M 654.4 220 A 407 407 0 1 0 778.5 1003.4" 
+                fill="none" stroke="#0077ff" stroke-width="128" stroke-linecap="round" opacity="0.45" />
+          <path d="M 654.4 220 A 407 407 0 1 0 778.5 1003.4" 
+                fill="none" stroke="url(#outerArcGrad)" stroke-width="108" stroke-linecap="round" />
+          <path d="M 654.4 220 A 407 407 0 1 0 778.5 1003.4" 
+                fill="none" stroke="url(#outerArcTube)" stroke-width="40" stroke-linecap="round" opacity="0.85" />
+          <path d="M 804.6 260.1 A 407 407 0 0 1 1013.1 751.8" 
+                fill="none" stroke="#0088ff" stroke-width="128" stroke-linecap="round" opacity="0.45" />
+          <path d="M 804.6 260.1 A 407 407 0 0 1 1013.1 751.8" 
+                fill="none" stroke="url(#rightArcGrad)" stroke-width="108" stroke-linecap="round" />
+          <path d="M 804.6 260.1 A 407 407 0 0 1 1013.1 751.8" 
+                fill="none" stroke="url(#rightArcTube)" stroke-width="40" stroke-linecap="round" opacity="0.85" />
+          <path d="M 641.0 268.0 A 320 320 0 0 0 380.9 831.7" 
+                fill="none" stroke="#0077ff" stroke-width="74" stroke-linecap="round" opacity="0.4" />
+          <path d="M 641.0 268.0 A 320 320 0 0 0 380.9 831.7" 
+                fill="none" stroke="url(#innerArcGrad)" stroke-width="58" stroke-linecap="round" />
+          <path d="M 641.0 268.0 A 320 320 0 0 0 380.9 831.7" 
+                fill="none" stroke="url(#innerArcTube)" stroke-width="22" stroke-linecap="round" opacity="0.85" />
+        </g>
+        <g id="DeckCards">
+          <g transform="translate(685, 605) rotate(-12.5) translate(-685, -605)">
+            <rect x="490" y="355" width="385" height="490" rx="44" ry="44" fill="url(#backCardGrad)" />
+            <rect x="490" y="355" width="385" height="490" rx="44" ry="44" fill="none" stroke="#389eff" stroke-width="2.5" opacity="0.5" />
+          </g>
+          <g transform="translate(645, 615) rotate(-4.5) translate(-645, -615)">
+            <rect x="445" y="372" width="395" height="498" rx="46" ry="46" fill="url(#midCardGrad)" />
+            <rect x="445" y="372" width="395" height="498" rx="46" ry="46" fill="none" stroke="#80d0ff" stroke-width="2.5" opacity="0.65" />
+          </g>
+          <g transform="translate(586, 650) rotate(8.4) translate(-586, -650)">
+            <rect x="388" y="418" width="396" height="464" rx="52" ry="52" fill="url(#frontCardGrad)" />
+            <rect x="388" y="418" width="396" height="464" rx="52" ry="52" fill="none" stroke="url(#cardBevelGrad)" stroke-width="3" />
+            <g id="Row1">
+              <rect x="434" y="498" width="77" height="82" rx="20" ry="20" fill="url(#checkboxGrad)" />
+              <polyline points="449,539 465,562 496,527" 
+                        fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
+              <rect x="538" y="534" width="186" height="61" rx="30.5" ry="30.5" fill="url(#pillGrad)" />
+            </g>
+            <g id="Row2">
+              <rect x="434" y="599" width="77" height="82" rx="20" ry="20" fill="url(#checkboxGrad)" />
+              <polyline points="448,640 464,663 495,628" 
+                        fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
+              <rect x="538" y="635" width="187" height="61" rx="30.5" ry="30.5" fill="url(#pillGrad)" />
+            </g>
+            <g id="Row3">
+              <circle cx="472.5" cy="742" r="36" fill="url(#checkboxGrad)" />
+              <rect x="537" y="736" width="187" height="62" rx="31" ry="31" fill="url(#pillGrad)" />
+            </g>
+          </g>
+        </g>
+        <g id="GlowingOrb">
+          <circle cx="897" cy="938" r="145" fill="#0088ff" opacity="0.5" />
+          <circle cx="897" cy="948" r="115" fill="#000000" opacity="0.45" />
+          <circle cx="897" cy="938" r="108.5" fill="url(#sphereGrad)" />
+          <circle cx="897" cy="938" r="108.5" fill="none" stroke="#a0f0ff" stroke-width="2" opacity="0.4" />
+        </g>
+    </g>
+    <path d="M204.47 139.8L204.39 169.9Q204.39 176.18 202.07 181.64Q199.74 187.1 195.62 191.23Q191.49 195.36 186.03 197.68Q180.57 200 174.37 200L168.01 200Q161.82 200 156.36 197.68Q150.9 195.36 146.77 191.19Q142.64 187.01 140.32 181.55Q138 176.09 138 169.9L138 139.8L146.6 139.8L146.6 169.9Q146.6 175.83 149.48 180.69Q152.36 185.55 157.26 188.48Q162.16 191.4 168.01 191.4L174.37 191.4Q180.31 191.4 185.17 188.48Q190.03 185.55 192.91 180.69Q195.79 175.83 195.79 169.9L195.79 139.8ZM285.31 200L276.71 200L276.71 182.8L228.64 182.8L228.64 174.2L276.71 174.2L276.71 148.4L245.84 148.4Q239.99 148.4 235.09 151.28Q230.19 154.16 227.31 159.06Q224.43 163.97 224.43 169.9L224.43 200L215.83 200L215.83 169.9Q215.83 163.71 218.15 158.25Q220.47 152.79 224.6 148.62Q228.73 144.44 234.19 142.12Q239.65 139.8 245.84 139.8L285.31 139.8ZM308.36 200L299.76 200L299.76 139.8L304.06 139.8Q310.34 139.8 317.69 142.21Q325.05 144.62 332.44 149Q339.84 153.39 346.42 159.45Q353 165.51 357.73 172.91L357.73 139.8L366.33 139.8L366.33 200L357.73 200Q357.73 192.09 354.5 184.82Q351.28 177.55 345.94 171.41Q340.61 165.26 334.12 160.48Q327.63 155.71 320.92 152.66Q314.21 149.6 308.36 148.74ZM413.45 200L404.85 200L404.85 148.4L374.41 148.4L374.41 139.8L443.9 139.8L443.9 148.4L413.45 148.4ZM523.88 169.9Q523.88 176.18 521.9 181.64Q519.92 187.1 516.27 191.23Q512.61 195.36 507.54 197.68Q502.46 200 496.27 200L476.23 200Q469.96 200 464.88 197.68Q459.81 195.36 456.15 191.23Q452.5 187.1 450.52 181.64Q448.54 176.18 448.54 169.9Q448.54 163.71 450.52 158.25Q452.5 152.79 456.15 148.62Q459.81 144.44 464.88 142.12Q469.96 139.8 476.23 139.8L496.27 139.8Q502.46 139.8 507.54 142.12Q512.61 144.44 516.27 148.62Q519.92 152.79 521.9 158.25Q523.88 163.71 523.88 169.9ZM515.28 169.9Q515.28 163.97 513 159.06Q510.72 154.16 506.46 151.28Q502.21 148.4 496.27 148.4L476.23 148.4Q470.3 148.4 466.04 151.28Q461.79 154.16 459.46 159.06Q457.14 163.97 457.14 169.9Q457.14 175.83 459.46 180.69Q461.79 185.55 466.04 188.48Q470.3 191.4 476.23 191.4L496.27 191.4Q502.21 191.4 506.46 188.48Q510.72 185.55 513 180.69Q515.28 175.83 515.28 169.9ZM601.36 182.8Q601.36 187.53 599.04 191.44Q596.72 195.36 592.85 197.68Q588.98 200 584.16 200L531.88 200L531.88 191.4L584.16 191.4Q587.78 191.4 590.27 188.86Q592.76 186.33 592.76 182.8Q592.76 179.27 590.27 176.74Q587.78 174.2 584.16 174.2L549.08 174.2Q544.35 174.2 540.43 171.88Q536.52 169.56 534.2 165.64Q531.88 161.73 531.88 157Q531.88 152.27 534.2 148.36Q536.52 144.44 540.43 142.12Q544.35 139.8 549.08 139.8L597.06 139.8L597.06 148.4L549.08 148.4Q545.55 148.4 543.01 150.94Q540.48 153.47 540.48 157Q540.48 160.53 543.01 163.06Q545.55 165.6 549.08 165.6L584.16 165.6Q588.98 165.6 592.85 167.92Q596.72 170.24 599.04 174.16Q601.36 178.07 601.36 182.8Z"/>
+  </g>
+</svg>
+    </a>
+    <nav aria-label="Main">
+      <a href="#features">Features</a>
+      <a href="#everywhere">Devices</a>
+      <a href="#new">What's new</a>
+      <a href="help.html">Help</a>
+      <a href="https://github.com/dave-patrick/Quantos">GitHub</a>
+    </nav>
+    <a class="btn small" href="#download">Download</a>
+  </div>
+</header>
 
-Link notes, tasks, projects
-and people in a planned
-local-first workspace.
+<main id="main">
 
-- Capture ideas
-- Turn them into tasks
-- Connect the work</code></pre></div><div class="source-pane"><div class="source-title"><strong>YAML</strong><span id="source-file">note.yaml</span></div><pre id="node-source" aria-live="polite">id: connected-idea
-title: A connected idea
-type: note
-status: example
+  <!-- Hero: the file and the app, side by side -->
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <p class="tagline">Ideas, with connections.</p>
+      <h1 id="hero-title">Your notes, tasks and projects, kept as plain files you own.</h1>
+      <p class="lead">Quantos links what you write to what you need to do and who it involves. Every page is a Markdown file in a folder you choose, so your work stays readable in any editor, on any device, for as long as you want it.</p>
+      <div class="actions">
+        <a class="btn" href="https://github.com/dave-patrick/Quantos/releases/latest">Download for Windows</a>
+        <a class="btn ghost" href="#download">Android and other options</a>
+      </div>
+      <p class="fine">Version 0.3.5, released 7 December 2026. Free and open source (MIT). No account needed.</p>
+    </div>
 
-links:
-  - '[[project:reading-space]]'</pre></div><p class="caption">Illustrative objects and schema from the proposed direction.</p></div></section><section class="details"><article><h2>Plain files.<br>Structured possibilities.</h2><p>The approved plan combines free writing, YAML frontmatter, linked objects and structured views. Your files should remain readable outside the app.</p></article><article><h3>Honest about what is next.</h3><p>This repository holds a planned project. There is no application build to download yet. The initial plan targets a single-user, offline-capable Windows workspace; hosting and synchronisation belong to later phases.</p></article></section><section class="explanation"><div class="explanation-intro"><h2>The plan: connected objects, readable files.</h2><p class="lead">Quantos is planned as a local-first productivity workspace where notes, tasks, projects and people can be linked without giving up ordinary Markdown files.</p></div><ol class="walkthrough"><li><h3>Write freely</h3><p>Capture a note in Markdown. The plan adds YAML frontmatter for structured fields, so a document can carry a type and useful properties while remaining readable outside the app.</p></li><li><h3>Connect the work</h3><p>Link a note to its project, a task to its source and a person to related work. The intended model treats each object as a node, with writing and structured views using the same underlying files.</p></li><li><h3>Choose the right view</h3><p>The planned workspace combines free writing with views of tasks, projects and other object types. The initial scope is single-user and offline-capable; hosting, synchronisation and multi-user work belong to later phases.</p></li></ol><div class="practical"><h3>Project status</h3><p>This is a build plan, not a released application. The initial architecture targets a local .NET backend with a shared web interface and portable Windows client. No downloadable build, sign-up service or built-in AI is being advertised here.</p><a href="https://github.com/dave-patrick/Quantos/blob/main/BUILD-PLAN.md">Explore the approved build plan</a></div></section></main><footer><span>Published by Atomic 22 Industries</span><div class="resources"><a href="help.html">Help &amp; availability</a><a href="https://github.com/dave-patrick/Quantos">Source &amp; documentation</a></div></footer><script src="site.js?v=faithful-3" defer></script></body></html>
+    <figure class="demo" aria-labelledby="demo-caption">
+      <img class="orb" src="assets/quantos-icon.svg" alt="" width="220" height="220">
+      <div class="demo-window">
+        <div class="demo-bar">
+          <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="demo-file">Quarterly planning.md</span>
+        </div>
+        <div class="demo-panes">
+          <pre class="source" aria-label="The file on disk"><code><span style="--i:0" class="l fm">---</span><span style="--i:1" class="l fm">title: Quarterly planning</span><span style="--i:2" class="l fm">type: project</span><span style="--i:3" class="l fm">status: Active</span><span style="--i:4" class="l fm">---</span><span style="--i:5" class="l h"># Quarterly planning</span><span style="--i:6" class="l">Kick-off with <b class="wl">[[Maya Chen]]</b> on Monday.</span><span style="--i:7" class="l" data-src="0">- <b class="box">[ ]</b> Draft the budget <b class="tok">due:fri !1</b></span><span style="--i:8" class="l" data-src="1">- <b class="box">[x]</b> Book the room</span><span style="--i:9" class="l" data-src="2">- <b class="box">[ ]</b> Review numbers <b class="tok">every week</b></span></code></pre>
+          <div class="rendered" aria-label="The same file in Quantos">
+            <p class="r-type" style="--i:0"><span class="chip">project</span> <span class="chip ok">Active</span></p>
+            <h2 class="r-title" style="--i:1">Quarterly planning</h2>
+            <p class="r-line" style="--i:2">Kick-off with <a class="link" href="#features" tabindex="-1">Maya Chen</a> on Monday.</p>
+            <ul class="r-tasks" style="--i:3">
+              <li><label><input type="checkbox" data-task="0"> <span>Draft the budget</span></label> <span class="chip p1">Fri</span></li>
+              <li><label><input type="checkbox" data-task="1" checked> <span>Book the room</span></label></li>
+              <li><label><input type="checkbox" data-task="2"> <span>Review numbers</span></label> <span class="chip">Weekly</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <figcaption id="demo-caption">Try it: tick a task on the right and watch the file on the left change. That file is all Quantos saves.</figcaption>
+    </figure>
+  </section>
+
+  <!-- Features: one row per area, each with a picture -->
+  <section class="features" id="features" aria-labelledby="features-title">
+    <h2 id="features-title" class="section-title">Everything connects, nothing is locked in.</h2>
+
+    <article class="row" id="f-writing">
+      <div class="row-copy">
+        <h3>Write, link and think</h3>
+        <p>A fast Markdown editor with the power tools built in. Type <kbd>[[</kbd> to link a note, and links keep working when notes move or get renamed. Every note shows what links back to it.</p>
+        <ul class="ticks">
+          <li><kbd>/</kbd> commands for headings, tables, callouts, columns and tasks</li>
+          <li>Maths, Mermaid diagrams, embeds and synced blocks that update everywhere</li>
+          <li>Daily notes, tabs, split panes and collapsible headings</li>
+          <li>Offline spell check, and a full right-click menu</li>
+        </ul>
+      </div>
+      <figure class="shot pair"><img src="assets/shots/editor.png" alt="A note open in the Quantos editor in the dark theme, with links, a callout, a diagram and tasks" width="1440" height="900" loading="lazy"><img class="back" src="assets/shots/light.png" alt="Another note in the light theme" width="1440" height="900" loading="lazy"></figure>
+    </article>
+
+    <article class="row flip" id="f-tasks">
+      <div class="row-copy">
+        <h3>Plan the work</h3>
+        <p>Write <code>- [ ] Call Sam</code> in any note and it becomes a real task, in sync both ways. Quick add understands plain words.</p>
+        <div class="quickadd">
+          <label for="qa-input">Try quick add</label>
+          <input id="qa-input" type="text" value="Call Sam due:fri !2 ~30m #client every week" spellcheck="false" autocomplete="off">
+          <output for="qa-input" class="qa-out" aria-live="polite"></output>
+        </div>
+        <ul class="ticks">
+          <li>My Day, reminders, subtasks, dependencies and effort estimates</li>
+          <li>Repeating tasks with any rule you like</li>
+          <li>Gantt timeline, sprints with burndown, goals and a focus timer</li>
+          <li>Habit tracking, a calendar file for Outlook, and optional Google Tasks sync</li>
+        </ul>
+      </div>
+      <figure class="shot pair"><img src="assets/shots/gantt.png" alt="The Gantt timeline showing tasks across three projects with dependency arrows" width="1440" height="900" loading="lazy"><img class="back" src="assets/shots/tasks.png" alt="The Tasks view grouped into Today, Next 7 days and Later" width="1440" height="900" loading="lazy"></figure>
+    </article>
+
+    <article class="row" id="f-structure">
+      <div class="row-copy">
+        <h3>See it your way</h3>
+        <p>Give notes a shape when you want one. Supertags add fields to anything tagged with them, and views turn those fields into tables, boards and galleries.</p>
+        <ul class="ticks">
+          <li>Tables that edit like a spreadsheet, boards you drag cards across</li>
+          <li>Live queries inside any note, and templates per tag</li>
+          <li>A knowledge graph of every link, and a world map of placed notes</li>
+          <li>Search with phrases, OR and exclusions that forgives small typos</li>
+        </ul>
+      </div>
+      <figure class="art graph-art" aria-hidden="true">
+        <svg viewBox="0 0 520 360">
+          <g class="g-links">
+            <path d="M260 180 L120 90"/><path d="M260 180 L410 80"/><path d="M260 180 L430 250"/><path d="M260 180 L140 280"/><path d="M260 180 L300 60"/>
+            <path d="M120 90 L60 170"/><path d="M120 90 L190 40"/><path d="M410 80 L480 150"/><path d="M430 250 L360 320"/><path d="M140 280 L60 300"/><path d="M140 280 L230 330"/><path d="M410 80 L300 60"/>
+          </g>
+          <g class="g-nodes">
+            <circle class="hubn" cx="260" cy="180" r="22"/>
+            <circle cx="120" cy="90" r="14"/><circle cx="410" cy="80" r="14"/><circle cx="430" cy="250" r="12"/><circle cx="140" cy="280" r="13"/><circle cx="300" cy="60" r="9"/>
+            <circle class="s" cx="60" cy="170" r="7"/><circle class="s" cx="190" cy="40" r="7"/><circle class="s" cx="480" cy="150" r="7"/><circle class="s" cx="360" cy="320" r="7"/><circle class="s" cx="60" cy="300" r="7"/><circle class="s" cx="230" cy="330" r="7"/>
+          </g>
+          <g class="g-labels">
+            <text x="260" y="222">Quarterly planning</text><text x="120" y="66">Maya Chen</text><text x="410" y="56">Budget</text><text x="430" y="282">Q1 goals</text><text x="140" y="312">Meeting notes</text>
+          </g>
+        </svg>
+        <figcaption>The graph view, illustrated: bigger dots have more links.</figcaption>
+      </figure>
+    </article>
+
+    <article class="row flip" id="f-ai">
+      <div class="row-copy">
+        <h3>AI that works for you, on your terms</h3>
+        <p>AI is off until you switch it on, and you choose the provider. Run it on your own PC with Ollama or LM Studio and nothing leaves it, or use Claude, OpenAI, Gemini, Mistral and others.</p>
+        <ul class="ticks">
+          <li>Ask your notes a question and get an answer with links to the sources</li>
+          <li>Search by meaning, not only by words</li>
+          <li>Rewrite, summarise or pull action items from selected text</li>
+          <li>Connect Claude, Cursor, Codex and other agents through the built-in MCP server; new agents can only read until you say otherwise</li>
+        </ul>
+      </div>
+      <figure class="art ask-art" aria-hidden="true">
+        <div class="ask">
+          <p class="ask-q"><svg class="ic"><use href="#i-sparkles"/></svg> What did we decide about the budget?</p>
+          <p class="ask-a">You agreed to cap travel at 15% and review numbers every Friday. Maya owns the draft, due this Friday.</p>
+          <p class="ask-src"><span class="chip">Quarterly planning</span><span class="chip">Meeting notes 2 Dec</span></p>
+        </div>
+        <pre class="term"><span class="dim">$</span> quantos-cli mcp --agent claude
+<span class="dim">Paired. Permissions:</span> read <span class="ok">✓</span>  create <span class="no">✗</span>  edit <span class="no">✗</span>
+<span class="dim">9 tools ready</span></pre>
+        <figcaption>Ask your notes and the MCP connection, illustrated.</figcaption>
+      </figure>
+    </article>
+
+    <article class="row" id="f-files">
+      <div class="row-copy">
+        <h3>Your files, safe and portable</h3>
+        <p>Your vault is an ordinary folder of Markdown files. Open it in any editor, copy it anywhere, and keep it if you ever stop using Quantos.</p>
+        <ul class="ticks">
+          <li>Version history for every note, and a trash with undo</li>
+          <li>Automatic backups you can check and restore one note at a time</li>
+          <li>Link existing folders, even ones in Google Drive, without moving them</li>
+          <li>Export to Markdown, HTML or PDF, or publish a folder as a small website</li>
+        </ul>
+      </div>
+      <figure class="art files-art" aria-hidden="true">
+        <ul class="ftree">
+          <li class="d"><svg class="ic"><use href="#i-folder"/></svg> Vault</li>
+          <li class="d i1"><svg class="ic"><use href="#i-folder"/></svg> default</li>
+          <li class="i2"><svg class="ic"><use href="#i-file"/></svg> Quarterly planning.md</li>
+          <li class="i2"><svg class="ic"><use href="#i-file"/></svg> Maya Chen.md</li>
+          <li class="i2 hl"><svg class="ic"><use href="#i-file"/></svg> 2026-12-09.md</li>
+          <li class="d i1"><svg class="ic"><use href="#i-folder"/></svg> attachments</li>
+          <li class="d i1"><svg class="ic"><use href="#i-folder"/></svg> templates</li>
+          <li class="d i1"><svg class="ic"><use href="#i-folder"/></svg> exports</li>
+        </ul>
+        <div class="badges">
+          <span><svg class="ic"><use href="#i-history"/></svg> History</span>
+          <span><svg class="ic"><use href="#i-archive"/></svg> Backups</span>
+          <span><svg class="ic"><use href="#i-download"/></svg> PDF</span>
+          <span><svg class="ic"><use href="#i-globe"/></svg> Publish</span>
+        </div>
+        <figcaption>A vault is just folders and .md files.</figcaption>
+      </figure>
+    </article>
+
+    <article class="row flip" id="f-look">
+      <div class="row-copy">
+        <h3>Make it yours</h3>
+        <p>Twelve built-in themes, from Quantos Dark and Light to Nord, Solarized and Paper, plus a colour picker for every part of the interface with a live preview. Plugins, automations and your own CSS take it further.</p>
+        <ul class="ticks">
+          <li>Windows extras: quick capture from anywhere, an always-on-top scratchpad, reminders as notifications and a PowerShell terminal</li>
+          <li>Keyboard shortcuts for everything, and a command palette</li>
+        </ul>
+      </div>
+      <figure class="shot"><img src="assets/shots/appearance.png" alt="Settings, Appearance in Quantos with a live theme preview" width="1440" height="900" loading="lazy"></figure>
+    </article>
+  </section>
+
+  <!-- One vault, every device -->
+  <section class="everywhere" id="everywhere" aria-labelledby="everywhere-title">
+    <div class="ew-copy">
+      <h2 id="everywhere-title" class="section-title">One vault on every device.</h2>
+      <p class="lead">The same Quantos runs on your PC, your phone and in your browser. To keep devices in step, run your own small sync server. Nothing goes through anyone else's cloud.</p>
+      <ul class="ew-list">
+        <li><svg class="ic"><use href="#i-monitor"/></svg><strong>Windows app</strong><span>No install and no admin rights. Unzip and start. Tray icon, global shortcuts and automatic updates.</span></li>
+        <li><svg class="ic"><use href="#i-phone"/></svg><strong>Android app</strong><span>Phone and tablet layouts with quick capture, daily notes and tasks, working offline.</span></li>
+        <li><svg class="ic"><use href="#i-globe"/></svg><strong>Browser</strong><span>Open the same workspace in Chrome, Edge or Firefox on the same PC.</span></li>
+        <li><svg class="ic"><use href="#i-database"/></svg><strong>Your own server</strong><span>Optional. Syncs devices over HTTPS. Runs happily on a free-tier cloud machine, such as Google Cloud.</span></li>
+        <li><svg class="ic"><use href="#i-sparkles"/></svg><strong>AI agents</strong><span>Connect over MCP on your PC or through your server, with permissions you control.</span></li>
+      </ul>
+    </div>
+    <figure class="devices">
+      <img class="desk" src="assets/shots/light.png" alt="Quantos on a desktop in the light theme" width="1440" height="900" loading="lazy">
+      <div class="phone"><img src="assets/shots/phone.png" alt="Quantos on a phone, showing tasks and the bottom bar" loading="lazy"></div>
+    </figure>
+  </section>
+
+  <!-- Release history -->
+  <section class="new" id="new" aria-labelledby="new-title">
+    <h2 id="new-title" class="section-title">What's new</h2>
+    <ol class="releases">
+      <li>
+        <h3><span class="ver">0.3.5</span> <time datetime="2026-12-07">7 December 2026</time></h3>
+        <p>A cleaner app icon: the glowing Q now stands on its own, without the dark tile behind it.</p>
+      </li>
+      <li>
+        <h3><span class="ver">0.3.4</span> <time datetime="2026-12-04">4 December 2026</time></h3>
+        <p>Quantos always opens on Windows, even if an earlier copy stopped responding.</p>
+      </li>
+      <li>
+        <h3><span class="ver">0.3.3</span> <time datetime="2026-12-01">1 December 2026</time></h3>
+        <p>A full right-click menu in the editor, clickable web links, tidier spacing, and a fix for maximised windows on multi-monitor setups.</p>
+      </li>
+      <li>
+        <h3><span class="ver">0.3.2</span> <time datetime="2026-11-24">24 November 2026</time></h3>
+        <p>Proper repeating tasks: every N days, weeks, months or years, specific weekdays, end dates, and a preview of the next one.</p>
+      </li>
+      <li>
+        <h3><span class="ver">0.3.1</span> <time datetime="2026-11-11">11 November 2026</time></h3>
+        <p>Pick your own colour for every part of the interface, with a live preview. Plus security hardening and faster large vaults.</p>
+      </li>
+    </ol>
+    <p><a href="https://github.com/dave-patrick/Quantos/blob/main/CHANGELOG.md">Read the full changelog</a></p>
+  </section>
+
+  <!-- Download -->
+  <section class="download" id="download" aria-labelledby="download-title">
+    <h2 id="download-title" class="section-title">Get Quantos</h2>
+    <div class="platforms">
+      <div class="platform main">
+        <h3>Windows</h3>
+        <p>Version 0.3.5 for 64-bit Windows. A 110 MB ZIP: unzip it anywhere and double-click <em>Start Quantos</em>. It also opens in your browser, and updates itself from <em>Settings › Updates</em>.</p>
+        <a class="btn" href="https://github.com/dave-patrick/Quantos/releases/latest">Download for Windows</a>
+      </div>
+      <div class="platform">
+        <h3>Android</h3>
+        <p>Version 0.3.5 for Android 8 or later (64-bit ARM phones and tablets). Download the APK on your phone and open it to install.</p>
+        <a class="btn ghost" href="https://github.com/dave-patrick/Quantos/releases/download/v0.3.5/Quantos-0.3.5-build-2026.07.12.62-android-arm64-Release.apk">Download the Android app</a>
+      </div>
+      <div class="platform">
+        <h3>Sync server</h3>
+        <p>Optional. Keep your PC and phone in step through a server you run yourself, on Linux or Docker.</p>
+        <a class="btn ghost" href="https://github.com/dave-patrick/Quantos/blob/main/documentation/SERVER.md">Read the server guide</a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="foot-inner">
+    <p>Published by <a href="https://dave-patrick.github.io/JetPane/apps/">Atomic 22 Industries</a>.</p>
+    <nav aria-label="Footer">
+      <a href="help.html">Help</a>
+      <a href="https://github.com/dave-patrick/Quantos/blob/main/documentation/USER-GUIDE.md">User guide</a>
+      <a href="https://github.com/dave-patrick/Quantos">Source code</a>
+      <a href="https://dave-patrick.github.io/JetPane/apps/">All apps</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>
