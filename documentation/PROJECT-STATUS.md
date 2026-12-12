@@ -1,6 +1,6 @@
 # Quantos project status and handoff
 
-## Background MCP server when main app is closed (2026-12-11, unreleased)
+## Version 0.3.6 (2026-12-11, build 2026.11.12.63)
 
 - **Core & Backend (`src/Quantos.Core/Agents/McpService.cs`, `src/Quantos.Backend/Api/VaultEndpoints.cs`, `src/Quantos.Backend/Program.cs`):** Added `KeepRunning` (default `true`) and `StartOnSignIn` (default `false`) to `McpSettings`, Windows `HKCU\...\Run` management for `Quantos.exe --background`, person-only partial-update `PUT /api/mcp/settings`, and a `FileStream` startup lock (`backend.start.lock`) to prevent concurrent backend startup races.
 - **Windows Client (`src/Quantos.Client/BackendConnection.cs`, `Program.cs`, `MainForm.cs`):** Runs/attaches to detached `Quantos.Backend.exe` when `KeepRunning` is enabled, leaves it running on close (with clean in-process handoff if just enabled), adds tray *Exit and stop MCP server*, waits for external backend exit in `ShutdownAsync()` (for updates), and adds `--background` mode for windowless Windows sign-in startup.

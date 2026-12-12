@@ -5,6 +5,13 @@ The plan these releases implement is [BUILD-PLAN.md](BUILD-PLAN.md); the current
 and how to work on it is [documentation/PROJECT-STATUS.md](documentation/PROJECT-STATUS.md).
 Release downloads: <https://github.com/dave-patrick/Quantos/releases>.
 
+## 0.3.6 — 2026-12-11 (build 2026.11.12.63)
+
+- **Background MCP server:**
+  - The local MCP server (both stdio `quantos-cli mcp` and local Streamable HTTP `127.0.0.1:<port>/mcp`) now stays running in the background after closing Quantos on Windows (enabled by default; configurable in *Settings › MCP › Background server*). Use **Exit and stop MCP server** in the system tray to stop both.
+  - `quantos-cli` automatically starts `Quantos.Backend.exe` headlessly when Quantos is closed (`--no-autostart` opts out), with a startup lock preventing concurrent launch races.
+  - Added an optional **Start background server when I sign in to Windows** toggle in *Settings › MCP* (launches windowlessly via `Quantos.exe --background`).
+
 ## 0.3.5 — 2026-12-07 (build 2026.07.12.62)
 
 - **Branding:**

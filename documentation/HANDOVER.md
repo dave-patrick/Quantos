@@ -1,6 +1,6 @@
 # Handover: working on Quantos with its owner
 
-## Background MCP server when main app is closed (2026-12-11, unreleased)
+## Version 0.3.6 (2026-12-11, build 2026.11.12.63)
 
 Made the local MCP server (both stdio `quantos-cli mcp` and Streamable HTTP `http://127.0.0.1:<port>/mcp`) keep working when the main Quantos app is closed:
 - **`McpSettings` & `/api/mcp` (`src/Quantos.Core/Agents/McpService.cs`, `src/Quantos.Backend/Api/VaultEndpoints.cs`):** Added `KeepRunning` (default `true`) and `StartOnSignIn` (default `false`), Windows `HKCU\...\Run` registration via `Quantos.exe --background --client-data "..."`, partial-update merging, and person-only enforcement on `PUT /api/mcp/settings`.
