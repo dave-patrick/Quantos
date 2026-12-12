@@ -1,5 +1,12 @@
 # Quantos project status and handoff
 
+## Background MCP server when main app is closed (2026-12-11, unreleased)
+
+- **Core & Backend (`src/Quantos.Core/Agents/McpService.cs`, `src/Quantos.Backend/Api/VaultEndpoints.cs`, `src/Quantos.Backend/Program.cs`):** Added `KeepRunning` (default `true`) and `StartOnSignIn` (default `false`) to `McpSettings`, Windows `HKCU\...\Run` management for `Quantos.exe --background`, person-only partial-update `PUT /api/mcp/settings`, and a `FileStream` startup lock (`backend.start.lock`) to prevent concurrent backend startup races.
+- **Windows Client (`src/Quantos.Client/BackendConnection.cs`, `Program.cs`, `MainForm.cs`):** Runs/attaches to detached `Quantos.Backend.exe` when `KeepRunning` is enabled, leaves it running on close (with clean in-process handoff if just enabled), adds tray *Exit and stop MCP server*, waits for external backend exit in `ShutdownAsync()` (for updates), and adds `--background` mode for windowless Windows sign-in startup.
+- **CLI (`src/Quantos.Cli/Program.cs`):** Automatically starts `Quantos.Backend.exe` headlessly when no backend is running (`--no-autostart` opts out).
+- **Frontend, Staging & Tests (`frontend/src/components/McpSettings.svelte`, `tools/dev/stage.ps1`, `tests/Quantos.Tests/McpBackgroundTests.cs`, `documentation/CONNECTING-AI.md`):** Added *Background server* toggles in *Settings › MCP*, stopped staged `Quantos.Backend.exe` in `stage.ps1`, and added backend/settings unit tests.
+
 ## Website rebuilt (2026-12-09)
 
 Second pass the same day: header uses the real wordmark (inline SVG, coloured Q), features cover the whole user guide (writing, planning, views, AI and MCP, files, appearance) with real screenshots in `site/assets/shots/` taken with the dev harness on an invented demo vault (projects Quarterly planning, Website relaunch, Garden redesign; people Maya Chen, Sam Ortiz, Priya Nair, Leo Park), plus authored illustrations. Android download links straight to the 0.3.5 APK.

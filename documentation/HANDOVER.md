@@ -1,5 +1,14 @@
 # Handover: working on Quantos with its owner
 
+## Background MCP server when main app is closed (2026-12-11, unreleased)
+
+Made the local MCP server (both stdio `quantos-cli mcp` and Streamable HTTP `http://127.0.0.1:<port>/mcp`) keep working when the main Quantos app is closed:
+- **`McpSettings` & `/api/mcp` (`src/Quantos.Core/Agents/McpService.cs`, `src/Quantos.Backend/Api/VaultEndpoints.cs`):** Added `KeepRunning` (default `true`) and `StartOnSignIn` (default `false`), Windows `HKCU\...\Run` registration via `Quantos.exe --background --client-data "..."`, partial-update merging, and person-only enforcement on `PUT /api/mcp/settings`.
+- **Backend startup lock (`src/Quantos.Backend/Program.cs`):** Added a `FileStream` startup lock (`client-data/settings/backend.start.lock`) around `Discovery` check + `app.StartAsync()` so concurrent background launches never race to start two writers.
+- **Windows client (`src/Quantos.Client/BackendConnection.cs`, `Program.cs`, `MainForm.cs`):** Launches/connects to standalone `Quantos.Backend.exe` headlessly when `KeepRunning` is enabled, detaches on normal exit (handing off cleanly if it was running in-process), adds tray **Exit and stop MCP server** for a full stop, waits for the external backend PID in `ShutdownAsync()` (used by in-app updates), and adds `Quantos.exe --background` for windowless sign-in startup.
+- **CLI auto-start (`src/Quantos.Cli/Program.cs`):** When no backend is running, `quantos-cli` automatically starts `Quantos.Backend.exe` headlessly (`--no-autostart` disables) and waits up to 30s before connecting.
+- **Settings UI & staging (`frontend/src/components/McpSettings.svelte`, `tools/dev/stage.ps1`):** Added Background server toggles to *Settings › MCP*, updated `tools/dev/stage.ps1` to stop any staged `Quantos.Backend.exe` before replacing files, updated `documentation/CONNECTING-AI.md`, and added `tests/Quantos.Tests/McpBackgroundTests.cs`.
+
 ## Version 0.3.5 (2026-12-07, build 2026.07.12.62)
 
 Made the Quantos app icon background transparent by removing the dark rounded-square tile from `brand/quantos-icon.svg` and `frontend/src/assets/quantos-icon.svg`, and regenerating the 512px PNGs (`android/Resources/drawable/quantos_icon.png`, `frontend/public/brand/quantos-icon.png`) and `src/Quantos.Client/Assets/quantos.ico`. Bumped version to `0.3.5` (`305` on Android) / build `2026.07.12.62`, updated `CHANGELOG.md`, verified tests (195/195 Vitest, 374/374 `Quantos.Tests`, 11/11 `Quantos.Client.Tests`), built and staged locally, and pushed `main` + tag `v0.3.5`.

@@ -32,17 +32,39 @@ public static class Program
 
         paths.EnsureCreated();
 
-        // One backend per client-data folder: hand off to a running one instead of starting a second writer.
-        var existing = Discovery.Read(paths);
-        if (existing is not null && await Discovery.IsAliveAsync(existing))
+        // Serialize startup per client-data folder so concurrent background launches (e.g., two MCP agents
+        // starting at once) never race to start two writers. A FileStream lock has no thread affinity across awaits.
+        var lockPath = Path.Combine(paths.Settings, "backend.start.lock");
+        FileStream? startLock = null;
+        var lockDeadline = DateTime.UtcNow.AddSeconds(30);
+        while (startLock is null && DateTime.UtcNow < lockDeadline)
         {
-            Console.WriteLine($"Quantos is already running at {existing.Url} (process {existing.Pid}).");
-            if (options.OpenBrowser) await NativeControl.OpenBrowserAsync(paths.ClientData, existing.Pid, Core.Agents.McpService.AppDirectory());
-            return 0;
+            try { startLock = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+            catch (IOException) { await Task.Delay(100); }
         }
 
-        var app = Build(args, options, paths);
-        await app.RunAsync();
+        WebApplication app;
+        try
+        {
+            // One backend per client-data folder: hand off to a running one instead of starting a second writer.
+            var existing = Discovery.Read(paths);
+            if (existing is not null && await Discovery.IsAliveAsync(existing))
+            {
+                Console.WriteLine($"Quantos is already running at {existing.Url} (process {existing.Pid}).");
+                if (options.OpenBrowser) await NativeControl.OpenBrowserAsync(paths.ClientData, existing.Pid, Core.Agents.McpService.AppDirectory());
+                return 0;
+            }
+
+            app = Build(args, options, paths);
+            await app.StartAsync();
+        }
+        finally
+        {
+            startLock?.Dispose();
+        }
+
+        await app.WaitForShutdownAsync();
+        await app.DisposeAsync();
         return 0;
     }
 

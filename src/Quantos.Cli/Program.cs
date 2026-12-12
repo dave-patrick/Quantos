@@ -44,7 +44,7 @@ public static class Program
           call <tool> [<json> | -]        Run one agent tool with JSON arguments (- reads them from stdin)
                                           and print its result; exit code 1 when the tool fails
 
-        The backend must be running (start Quantos, or Quantos.Backend.exe).
+        If Quantos is closed, quantos-cli automatically starts Quantos.Backend.exe in the background when present (--no-autostart disables this).
         Approve first-time pairing in the native client. --pair explicitly requests a new connection.
         QUANTOS_ACCESS_TOKEN or --credential-file <path> supplies an already paired credential.
         """;
@@ -373,7 +373,7 @@ public sealed class Options
             if (args[i].StartsWith("--"))
             {
                 var name = args[i][2..];
-                var flag = name is "json" or "all" or "pair" or "print-url";
+                var flag = name is "json" or "all" or "pair" or "print-url" or "no-autostart";
                 var value = !flag && i + 1 < args.Length ? args[++i] : "true";
                 if (!o._named.TryGetValue(name, out var list)) o._named[name] = list = [];
                 list.Add(value);
@@ -412,14 +412,47 @@ public sealed class Client : IDisposable
                 : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Quantos", "client-data");
         }
         var file = Path.Combine(clientData, "settings", "backend.json");
-        if (!File.Exists(file)) throw new InvalidOperationException("Quantos isn't running. Start Quantos (or Quantos.Backend.exe) first.");
-        var info = JsonNode.Parse(await File.ReadAllTextAsync(file))!;
-        var url = info["url"]!.ToString();
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var address) || address.Scheme != "http" || address.Host != "127.0.0.1" || address.UserInfo.Length > 0 || address.AbsolutePath != "/" || address.Query.Length > 0 || address.Fragment.Length > 0)
-            throw new InvalidOperationException("The discovery file does not identify a local Quantos backend.");
-        using var bootstrap = new Client(url, info["token"]!.ToString());
-        try { await bootstrap.Get("ping"); }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { throw new InvalidOperationException("Quantos isn't responding. Start it again."); }
+        var connected = await TryConnectBootstrapAsync(file, ct);
+        if (connected is null && !o.Flag("no-autostart"))
+        {
+            var backendExe = FindBackendExecutable();
+            if (backendExe is not null)
+            {
+                try
+                {
+                    var psi = new ProcessStartInfo(backendExe)
+                    {
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                        WorkingDirectory = Path.GetDirectoryName(backendExe)!
+                    };
+                    psi.ArgumentList.Add("--client-data");
+                    psi.ArgumentList.Add(clientData);
+                    using var _ = Process.Start(psi);
+                }
+                catch (Exception ex)
+                {
+                    throw new InvalidOperationException("Quantos isn't running and couldn't start the background server: " + ex.Message);
+                }
+
+                var startDeadline = DateTimeOffset.UtcNow.AddSeconds(30);
+                while (connected is null && DateTimeOffset.UtcNow < startDeadline)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    await Task.Delay(200, ct);
+                    connected = await TryConnectBootstrapAsync(file, ct);
+                }
+                if (connected is null)
+                    throw new InvalidOperationException("Started the Quantos background server, but it didn't respond within 30 seconds.");
+            }
+        }
+        if (connected is null)
+            throw new InvalidOperationException(File.Exists(file)
+                ? "Quantos isn't responding. Start it again."
+                : "Quantos isn't running. Start Quantos (or Quantos.Backend.exe) first.");
+
+        var (url, info, bootstrap) = connected.Value;
+        using var bootstrapGuard = bootstrap;
         if (info["authVersion"]?.GetValue<int>() != 2) throw new InvalidOperationException("Update the backend and CLI together before pairing this connection.");
 
         var kind = o.Agent is null ? "Cli" : "Agent";
@@ -464,6 +497,37 @@ public sealed class Client : IDisposable
         if (o.Agent is not null && (identity?["kind"]?.ToString() != "Agent" || identity["name"]?.ToString() != o.Agent))
             throw new InvalidOperationException("The supplied credential is not bound to the requested agent. Agent names cannot override credential identity.");
         return client;
+    }
+
+    public static string? FindBackendExecutable(string? directory = null)
+    {
+        var dir = directory ?? Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory.TrimEnd('\\', '/');
+        var exe = Path.Combine(dir, OperatingSystem.IsWindows() ? "Quantos.Backend.exe" : "Quantos.Backend");
+        return File.Exists(exe) ? exe : null;
+    }
+
+    private static async Task<(string Url, JsonNode Info, Client Bootstrap)?> TryConnectBootstrapAsync(string file, CancellationToken ct)
+    {
+        if (!File.Exists(file)) return null;
+        JsonNode? info;
+        try { info = JsonNode.Parse(await File.ReadAllTextAsync(file, ct)); }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { return null; }
+        var url = info?["url"]?.ToString();
+        var token = info?["token"]?.ToString();
+        if (string.IsNullOrEmpty(url) || string.IsNullOrEmpty(token)) return null;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var address) || address.Scheme != "http" || address.Host != "127.0.0.1" || address.UserInfo.Length > 0 || address.AbsolutePath != "/" || address.Query.Length > 0 || address.Fragment.Length > 0)
+            throw new InvalidOperationException("The discovery file does not identify a local Quantos backend.");
+        var bootstrap = new Client(url, token);
+        try
+        {
+            await bootstrap.Get("ping");
+            return (url, info!, bootstrap);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            bootstrap.Dispose();
+            return null;
+        }
     }
 
     public Task<JsonNode?> Get(string path) => Send(HttpMethod.Get, path, null);

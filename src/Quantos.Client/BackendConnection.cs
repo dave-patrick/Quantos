@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Quantos.Backend;
 using Quantos.Backend.Hosting;
 using Quantos.Core;
+using Quantos.Core.Agents;
 
 namespace Quantos.Client;
 
@@ -37,6 +38,76 @@ public sealed class BackendConnection : IDisposable
     /// <summary>In-process Kestrel host when this client started the backend itself.</summary>
     private WebApplication? _ownedApp;
 
+    /// <summary>True when the user wants the local MCP/backend server to keep running after Quantos closes.</summary>
+    public static bool ShouldKeepRunning(ClientPaths paths) =>
+        new McpService(new QuantosPaths(paths.ClientData)).Load().KeepRunning;
+
+    /// <summary>True when running as the packaged <c>Quantos.exe</c> (which NativeControl authorizes on the named pipe).</summary>
+    private static bool IsQuantosClientProcess() =>
+        string.Equals(Path.GetFileName(Environment.ProcessPath), "Quantos.exe", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Path to the standalone <c>Quantos.Backend.exe</c> beside <c>Quantos.exe</c>, or null if absent.</summary>
+    public static string? StandaloneBackendExe()
+    {
+        if (!IsQuantosClientProcess()) return null;
+        var exe = Path.Combine(ClientPaths.AppDirectory, "Quantos.Backend.exe");
+        return File.Exists(exe) ? exe : null;
+    }
+
+    /// <summary>Starts <c>Quantos.Backend.exe</c> as a detached, windowless background process.</summary>
+    public static Process? StartDetachedBackend(ClientPaths paths)
+    {
+        var exe = StandaloneBackendExe();
+        if (exe is null) return null;
+        var psi = new ProcessStartInfo(exe)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WorkingDirectory = ClientPaths.AppDirectory
+        };
+        psi.ArgumentList.Add("--client-data");
+        psi.ArgumentList.Add(paths.ClientData);
+        return Process.Start(psi);
+    }
+
+    /// <summary>Ensures the standalone background backend is running (used by <c>Quantos.exe --background</c>).</summary>
+    public static async Task<bool> EnsureBackgroundStartedAsync(ClientPaths paths)
+    {
+        var existing = Read(paths);
+        if (existing is not null && await IsAliveAsync(existing))
+        {
+            paths.Log($"Background server already running at {existing.Url} (pid {existing.Pid})");
+            return true;
+        }
+        using var proc = StartDetachedBackend(paths);
+        if (proc is null)
+        {
+            paths.Log("Background start skipped: Quantos.Backend.exe not found beside Quantos.exe.");
+            return false;
+        }
+        var deadline = DateTime.UtcNow.AddSeconds(45);
+        while (DateTime.UtcNow < deadline)
+        {
+            var info = Read(paths);
+            if (info is not null && await IsAliveAsync(info))
+            {
+                paths.Log($"Started background server {info.Url} (pid {info.Pid})");
+                return true;
+            }
+            if (proc.HasExited)
+            {
+                // A racing backend may have already started and written discovery; check once more.
+                var racing = Read(paths);
+                if (racing is not null && await IsAliveAsync(racing)) return true;
+                paths.Log($"Background server exited early with code {proc.ExitCode}.");
+                return false;
+            }
+            await Task.Delay(150);
+        }
+        paths.Log("Background server did not answer within 45 seconds.");
+        return false;
+    }
+
     public static async Task<BackendConnection> ConnectAsync(ClientPaths paths, Action<string> status)
     {
         var existing = Read(paths);
@@ -47,7 +118,29 @@ public sealed class BackendConnection : IDisposable
             return new BackendConnection(existing with { Url = grant.Url, Port = grant.Port }, null, grant.Token);
         }
 
-        // No live backend: host Kestrel in this process so there's no separate service to orphan.
+        // When KeepRunning is enabled and the standalone backend executable is present, run it as a
+        // detached windowless process so MCP keeps serving even after the main app closes.
+        if (ShouldKeepRunning(paths) && StandaloneBackendExe() is not null)
+        {
+            status("Starting the Quantos background server…");
+            using var proc = StartDetachedBackend(paths);
+            var bgDeadline = DateTime.UtcNow.AddSeconds(45);
+            while (DateTime.UtcNow < bgDeadline)
+            {
+                var info = Read(paths);
+                if (info is not null && await IsAliveAsync(info))
+                {
+                    paths.Log($"Started detached background backend {info.Url} (pid {info.Pid})");
+                    var grant = await NativeControl.ConnectWindowsAsync(paths.ClientData, info.Pid, ClientPaths.AppDirectory);
+                    return new BackendConnection(info with { Url = grant.Url, Port = grant.Port }, null, grant.Token);
+                }
+                if (proc is not null && proc.HasExited) break;
+                await Task.Delay(150);
+            }
+            paths.Log("Detached background server did not start; falling back to in-process backend.");
+        }
+
+        // Fallback (or when KeepRunning is off): host Kestrel in this process.
         status("Starting the Quantos backend…");
         var corePaths = new QuantosPaths(paths.ClientData);
         corePaths.EnsureCreated();
@@ -120,7 +213,34 @@ public sealed class BackendConnection : IDisposable
         }
         if (Owned is not null && !Owned.HasExited)
             return await Task.Run(() => Owned.WaitForExit(10_000));
+        if (Info.Pid != Environment.ProcessId)
+        {
+            try
+            {
+                using var proc = Process.GetProcessById(Info.Pid);
+                if (!proc.HasExited) return await Task.Run(() => proc.WaitForExit(10_000));
+            }
+            catch (ArgumentException) { }
+            catch (InvalidOperationException) { }
+        }
         return true;
+    }
+
+    /// <summary>
+    /// Leaves the backend running in the background when the main app closes. If this window was
+    /// hosting Kestrel in-process (e.g., the user just turned KeepRunning on), stops the in-process
+    /// host cleanly and hands off to the standalone <c>Quantos.Backend.exe</c>.
+    /// </summary>
+    public async Task DetachAsync(ClientPaths paths)
+    {
+        _stop.Cancel();
+        if (_ownedApp is not null)
+        {
+            try { await Task.WhenAny(_ownedApp.StopAsync(), Task.Delay(TimeSpan.FromSeconds(10))); } catch { }
+            try { await _ownedApp.DisposeAsync(); } catch { }
+            _ownedApp = null;
+            using var _ = StartDetachedBackend(paths);
+        }
     }
 
     /// <summary>Listens to the push channel for reminders and approval requests; reconnects on failure.</summary>

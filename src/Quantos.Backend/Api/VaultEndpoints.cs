@@ -12,7 +12,7 @@ public sealed record LayoutBody(JsonNode? Layout);
 public sealed record ExportBody(string? Format, string? Path);
 public sealed record PublishBody(string? Scope);
 public sealed record TableExportBody(string? Name, string? Csv);
-public sealed record McpSettingsBody(string? Program);
+public sealed record McpSettingsBody(string? Program, bool? KeepRunning, bool? StartOnSignIn);
 
 public static class VaultEndpoints
 {
@@ -40,11 +40,19 @@ public static class VaultEndpoints
         api.MapGet("/mcp", (VaultHost host, string? agent) =>
         {
             var mcp = host.Require().Mcp;
+            var current = mcp.Load();
             var name = string.IsNullOrWhiteSpace(agent) ? "agent" : agent.Trim();
             var (program, args) = mcp.Command(name);
+            var processName = Path.GetFileNameWithoutExtension(Environment.ProcessPath ?? "");
+            var backgroundRunning = string.Equals(processName, "Quantos.Backend", StringComparison.OrdinalIgnoreCase);
             return new
             {
                 program,
+                savedProgram = current.Program,
+                keepRunning = current.KeepRunning,
+                startOnSignIn = current.StartOnSignIn,
+                canStartOnSignIn = OperatingSystem.IsWindows() && mcp.WindowsStartupCommand() is not null,
+                backgroundRunning,
                 args,
                 clientData = mcp.Paths.ClientData,
                 tools = McpTools.List.Select(t => new { t.Name, t.Description }),
@@ -61,9 +69,19 @@ public static class VaultEndpoints
 
         api.MapPut("/mcp/settings", (VaultHost host, HttpContext ctx, McpSettingsBody body) =>
         {
+            if (ctx.Actor().Kind is not (Core.Security.ActorKind.User or Core.Security.ActorKind.Cli))
+                throw new QuantosException("Only you can change MCP server settings.", 403);
             var session = host.Require();
-            session.Permissions.Demand(ctx.Actor(), Core.Security.Permission.CreateEdit, "Change the agent program");
-            session.Mcp.Save(new McpSettings { Program = body.Program ?? "" });
+            var current = session.Mcp.Load();
+            var next = current with
+            {
+                Program = body.Program is null ? current.Program : body.Program.Trim(),
+                KeepRunning = body.KeepRunning ?? current.KeepRunning,
+                StartOnSignIn = body.StartOnSignIn ?? current.StartOnSignIn
+            };
+            if (body.StartOnSignIn.HasValue && (body.StartOnSignIn.Value != current.StartOnSignIn || body.StartOnSignIn.Value))
+                session.Mcp.ApplyStartOnSignIn(next.StartOnSignIn);
+            session.Mcp.Save(next);
             return Results.NoContent();
         });
 

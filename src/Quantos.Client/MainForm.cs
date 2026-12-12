@@ -252,6 +252,7 @@ public sealed class MainForm : Form
         menu.Items.Add("Open in browser", null, async (_, _) => await OpenInBrowser());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Exit Quantos", null, async (_, _) => await ExitAsync());
+        menu.Items.Add("Exit and stop MCP server", null, async (_, _) => await ExitAsync(stopBackend: true));
         _tray.ContextMenuStrip = menu;
         _tray.DoubleClick += (_, _) => ShowMain();
         _tray.BalloonTipClicked += (_, _) =>
@@ -805,8 +806,11 @@ public sealed class MainForm : Form
         Application.Exit();
     }
 
-    /// <summary>Exit: saves open work, warns about anything unsaved, and stops an owned backend only after a safe shutdown.</summary>
-    public async Task ExitAsync()
+    /// <summary>
+    /// Exit: saves open work, warns about anything unsaved, and either leaves the background MCP server
+    /// running (when KeepRunning is enabled and <paramref name="stopBackend"/> is false) or stops the backend.
+    /// </summary>
+    public async Task ExitAsync(bool stopBackend = false)
     {
         if (_exiting) return;
         ShowMain();
@@ -831,9 +835,17 @@ public sealed class MainForm : Form
         _status.BringToFront();
         if (_backend is not null)
         {
-            // Another client (e.g. a browser) may still be using it; the backend stops only after finishing writes.
-            var stopped = await _backend.ShutdownAsync();
-            if (!stopped) _paths.Log("Backend didn't stop within 10 seconds.");
+            if (!stopBackend && BackendConnection.ShouldKeepRunning(_paths))
+            {
+                await _backend.DetachAsync(_paths);
+                _paths.Log("Closed main app; background MCP server left running.");
+            }
+            else
+            {
+                // Another client (e.g. a browser) may still be using it; the backend stops only after finishing writes.
+                var stopped = await _backend.ShutdownAsync();
+                if (!stopped) _paths.Log("Backend didn't stop within 10 seconds.");
+            }
         }
         _tray.Visible = false;
         _terminal?.Dispose();

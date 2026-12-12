@@ -11,6 +11,13 @@ internal static class Program
         AppDomain.CurrentDomain.UnhandledException += (_, e) => paths.Log("Fatal: " + e.ExceptionObject);
         // Before anything loads from them (PowerShell's modules): see PackedFolders.
         PackedFolders.EnsureUnpacked(ClientPaths.AppDirectory, paths.Log);
+
+        if (args.Contains("--background"))
+        {
+            var ok = BackendConnection.EnsureBackgroundStartedAsync(paths).GetAwaiter().GetResult();
+            return ok ? 0 : 1;
+        }
+
         ApplicationConfiguration.Initialize();
 
         if (args.Contains("--selfcheck"))

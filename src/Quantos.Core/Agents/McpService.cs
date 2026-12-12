@@ -1,13 +1,20 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Quantos.Core.Agents;
 
-/// <summary>What the person chose for the agent program on this computer.</summary>
+/// <summary>What the person chose for the agent program and background MCP server on this computer.</summary>
 public sealed record McpSettings
 {
     /// <summary>The full path of <c>quantos-cli.exe</c>. Empty means "find it next to the backend".</summary>
     public string Program { get; init; } = "";
+
+    /// <summary>Keep the local Quantos backend running in the background after the Windows app closes so MCP stays available.</summary>
+    public bool KeepRunning { get; init; } = true;
+
+    /// <summary>Start the background Quantos server automatically when signing in to Windows.</summary>
+    public bool StartOnSignIn { get; init; }
 }
 
 /// <summary>
@@ -62,6 +69,66 @@ public sealed class McpService(QuantosPaths paths)
             ? Path.GetDirectoryName(exe)
             : AppContext.BaseDirectory.TrimEnd('\\', '/');
         return dir ?? AppContext.BaseDirectory;
+    }
+
+    public const string WindowsRunKey = @"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+    public const string WindowsRunValueName = "QuantosBackground";
+
+    /// <summary>
+    /// The command registered under Windows sign-in startup to launch the background server
+    /// windowlessly via <c>Quantos.exe --background</c>. Null when <c>Quantos.exe</c> isn't beside the backend.
+    /// </summary>
+    public string? WindowsStartupCommand(string? appDirectory = null)
+    {
+        var clientExe = Path.Combine(appDirectory ?? AppDirectory(), "Quantos.exe");
+        if (!File.Exists(clientExe)) return null;
+        return $"\"{Path.GetFullPath(clientExe)}\" --background --client-data \"{Paths.ClientData}\"";
+    }
+
+    /// <summary>Registers or removes the current-user Windows sign-in entry for the background server.</summary>
+    public void ApplyStartOnSignIn(bool enabled, string? appDirectory = null)
+    {
+        if (!OperatingSystem.IsWindows())
+            throw new QuantosException("Starting on sign-in is only available on Windows.");
+
+        var psi = new ProcessStartInfo("reg.exe")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardError = true,
+            RedirectStandardOutput = true
+        };
+
+        if (enabled)
+        {
+            var command = WindowsStartupCommand(appDirectory)
+                ?? throw new QuantosException("Quantos.exe wasn't found next to the backend, so sign-in startup can't be configured.");
+            psi.ArgumentList.Add("add");
+            psi.ArgumentList.Add(WindowsRunKey);
+            psi.ArgumentList.Add("/v");
+            psi.ArgumentList.Add(WindowsRunValueName);
+            psi.ArgumentList.Add("/t");
+            psi.ArgumentList.Add("REG_SZ");
+            psi.ArgumentList.Add("/d");
+            psi.ArgumentList.Add(command);
+            psi.ArgumentList.Add("/f");
+        }
+        else
+        {
+            psi.ArgumentList.Add("delete");
+            psi.ArgumentList.Add(WindowsRunKey);
+            psi.ArgumentList.Add("/v");
+            psi.ArgumentList.Add(WindowsRunValueName);
+            psi.ArgumentList.Add("/f");
+        }
+
+        using var process = Process.Start(psi)
+            ?? throw new QuantosException("Couldn't run reg.exe to update Windows sign-in startup.");
+        var stderr = process.StandardError.ReadToEnd();
+        process.WaitForExit(10_000);
+        // Deleting a value that doesn't exist exits with 1; treat that as already disabled.
+        if (enabled && process.ExitCode != 0)
+            throw new QuantosException("Couldn't enable Windows sign-in startup: " + (string.IsNullOrWhiteSpace(stderr) ? $"exit code {process.ExitCode}" : stderr.Trim()));
     }
 
     /// <summary>

@@ -64,6 +64,17 @@ $deadline = (Get-Date).AddSeconds(20)
 while ((Get-Process Quantos -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
 foreach ($process in Get-Process Quantos -ErrorAction SilentlyContinue) { $process.Kill(); $process.WaitForExit(10000) | Out-Null }
 
+# Also stop any standalone background Quantos.Backend.exe from the staged app folder so the new
+# build replaces it cleanly instead of leaving the previous version running.
+foreach ($backend in Get-Process 'Quantos.Backend' -ErrorAction SilentlyContinue) {
+    try {
+        if (-not $backend.Path -or $backend.Path.StartsWith($app, [System.StringComparison]::OrdinalIgnoreCase)) {
+            $backend.Kill()
+            $backend.WaitForExit(10000) | Out-Null
+        }
+    } catch { }
+}
+
 # A hard-killed client leaves its WebView2 browser processes behind, and they keep the browser
 # profile locked. Wait for them; end any that stay. The children (gpu, renderer, crashpad) do not
 # carry the exe name but do carry the profile path, so both are matched.

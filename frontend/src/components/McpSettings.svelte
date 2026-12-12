@@ -12,6 +12,11 @@
   /** Settings › MCP: the Model Context Protocol server and how to point an agent at it. */
   interface McpInfo {
     program: string | null;
+    savedProgram?: string;
+    keepRunning: boolean;
+    startOnSignIn: boolean;
+    canStartOnSignIn: boolean;
+    backgroundRunning: boolean;
     args: string[];
     clientData: string;
     tools: { name: string; description: string }[];
@@ -22,11 +27,21 @@
   let agent = $state('my-agent');
   let program = $state('');
   let saved = $state('');
+  let keepRunning = $state(true);
+  let startOnSignIn = $state(false);
   let busy = $state(false);
+  let bgBusy = $state(false);
   let open = $state<string | null>('claudeDesktop');
 
   async function load() {
-    info = await api.get<McpInfo>('mcp?agent=' + encodeURIComponent(agent));
+    const data = await api.get<McpInfo>('mcp?agent=' + encodeURIComponent(agent));
+    info = data;
+    if (saved === '' && program === '' && data.savedProgram) {
+      program = data.savedProgram;
+      saved = data.savedProgram;
+    }
+    keepRunning = data.keepRunning ?? true;
+    startOnSignIn = data.startOnSignIn ?? false;
   }
   onMount(() => { if (!isAndroidClient) load().catch((e) => app.error(e)); });
 
@@ -60,6 +75,36 @@
     finally { busy = false; }
   }
 
+  async function toggleKeepRunning() {
+    bgBusy = true;
+    const next = keepRunning;
+    try {
+      await api.put('mcp/settings', { keepRunning: next });
+      await load();
+      app.toast(next
+        ? 'The local MCP server will stay running after Quantos closes.'
+        : 'The local MCP server will stop when Quantos exits.', 'ok');
+    } catch (e) {
+      keepRunning = info?.keepRunning ?? true;
+      app.error(e);
+    } finally { bgBusy = false; }
+  }
+
+  async function toggleStartOnSignIn() {
+    bgBusy = true;
+    const next = startOnSignIn;
+    try {
+      await api.put('mcp/settings', { startOnSignIn: next });
+      await load();
+      app.toast(next
+        ? 'The background MCP server will start automatically when you sign in to Windows.'
+        : 'Removed the background MCP server from Windows sign-in startup.', 'ok');
+    } catch (e) {
+      startOnSignIn = info?.startOnSignIn ?? false;
+      app.error(e);
+    } finally { bgBusy = false; }
+  }
+
   function useDetected() {
     if (!info?.program) return;
     program = info.program;
@@ -83,10 +128,34 @@
 <HttpMcpSettings />
 
 {#if info}
+  <h3>Background server</h3>
+  <label class="toggle">
+    <input type="checkbox" bind:checked={keepRunning} disabled={bgBusy} onchange={toggleKeepRunning} />
+    <span>Keep MCP server running when Quantos closes</span>
+  </label>
+  <p class="faint">
+    Runs the local backend in the background so stdio (<code>quantos-cli mcp</code>) and HTTP MCP clients keep working after you close the app.
+    {info.backgroundRunning ? 'Currently running as a standalone background server.' : 'Will hand off to the background server when you close Quantos.'}
+    Use <strong>Exit and stop MCP server</strong> from the system tray to stop both.
+  </p>
+
+  <label class="toggle">
+    <input type="checkbox" bind:checked={startOnSignIn} disabled={bgBusy || !info.canStartOnSignIn} onchange={toggleStartOnSignIn} />
+    <span>Start background server when I sign in to Windows</span>
+  </label>
+  <p class="faint">
+    {#if info.canStartOnSignIn}
+      Launches the background server windowlessly at sign-in so HTTP MCP works even before you open Quantos.
+    {:else}
+      Available when running from the packaged Windows application folder.
+    {/if}
+  </p>
+
   <h3>Set up</h3>
   <p class="faint">
-    Pair once in PowerShell before starting the agent. Match the code in the native Quantos prompt,
-    then copy the configuration below into your agent. Quantos must be running.
+    Pair once in PowerShell while Quantos is open. Match the code in the native Quantos prompt,
+    then copy the configuration below into your agent. Once paired, <code>quantos-cli</code> automatically
+    starts the background server if Quantos is closed.
   </p>
 
   <div class="field">
@@ -142,6 +211,8 @@
   h2 { font: 700 24px/1.2 var(--font-display); margin-bottom: 8px; }
   h3 { font: 700 var(--fs-lg)/1.3 var(--font-display); margin: 24px 0 6px; }
   .intro { max-width: 60ch; margin-bottom: 12px; }
+  .toggle { display: flex; align-items: center; gap: 10px; margin: 12px 0 4px; font-weight: 600; cursor: pointer; }
+  .toggle input { width: 18px; height: 18px; flex-shrink: 0; }
   .field { display: flex; align-items: center; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
   .field > span:first-child { min-width: 96px; color: var(--text-soft); font-size: var(--fs-base); }
   .field .input { flex: 1; min-width: 220px; }

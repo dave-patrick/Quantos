@@ -23,7 +23,7 @@ can reach them:
 |---|---|---|
 | Serves | The vault open in the Windows app | A synced copy of the vault on the server |
 | Reachable from | This computer only (`127.0.0.1`) | Wherever you make it reachable (Tailscale, local network, HTTPS) |
-| Needs | The app running | The server running, [with Docker or without](SERVER.md) |
+| Needs | The app or its background server running (stays running after closing Quantos by default; `quantos-cli` auto-starts it, and Windows sign-in startup is optional in *Settings › MCP*) | The server running, [with Docker or without](SERVER.md) |
 | Key | A connection key you create in *Settings › MCP › HTTP endpoint* | The MCP key from the server |
 | Write access | Per agent, in *Settings › Plugins & permissions* | One switch, *Shared server MCP* |
 
