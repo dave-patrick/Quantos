@@ -23,7 +23,19 @@
     configs: Record<string, Record<string, unknown>>;
   }
 
+  interface McpDiagEntry {
+    timestamp: string;
+    agent: string;
+    transport: string;
+    tool: string;
+    ok: boolean;
+    durationMs: number;
+    error?: string | null;
+  }
+
   let info = $state<McpInfo | null>(null);
+  let diagnostics = $state<McpDiagEntry[]>([]);
+  let diagLoading = $state(false);
   let agent = $state('my-agent');
   let program = $state('');
   let saved = $state('');
@@ -43,7 +55,27 @@
     keepRunning = data.keepRunning ?? true;
     startOnSignIn = data.startOnSignIn ?? false;
   }
-  onMount(() => { if (!isAndroidClient) load().catch((e) => app.error(e)); });
+  async function loadDiagnostics() {
+    diagLoading = true;
+    try { diagnostics = await api.get<McpDiagEntry[]>('mcp/diagnostics'); }
+    catch { /* ignore on older backend */ }
+    finally { diagLoading = false; }
+  }
+
+  async function clearDiagnostics() {
+    try {
+      await api.del('mcp/diagnostics');
+      diagnostics = [];
+      app.toast('MCP diagnostics cleared.', 'ok');
+    } catch (e) { app.error(e); }
+  }
+
+  onMount(() => {
+    if (!isAndroidClient) {
+      load().catch((e) => app.error(e));
+      loadDiagnostics();
+    }
+  });
 
   const clients = [
     { key: 'claudeDesktop', name: 'Claude Desktop', where: 'claude_desktop_config.json' },
@@ -191,6 +223,28 @@
     {/if}
   {/each}
 
+  <h3>Diagnostics</h3>
+  <p class="faint">Recent tool calls made over the local MCP endpoint, including errors and duration.</p>
+  <div class="row">
+    <button class="btn" disabled={diagLoading} onclick={loadDiagnostics}>{diagLoading ? 'Refreshing…' : 'Refresh'}</button>
+    {#if diagnostics.length}<button class="btn ghost" onclick={clearDiagnostics}>Clear log</button>{/if}
+  </div>
+  {#if diagnostics.length}
+    <ul class="diag-list">
+      {#each diagnostics.slice(0, 30) as d (d.timestamp + d.tool + d.agent)}
+        <li class:err={!d.ok}>
+          <span class="diag-status" class:ok={d.ok}>{d.ok ? 'OK' : 'ERR'}</span>
+          <code>{d.tool}</code>
+          <span class="faint">{d.agent} ({d.transport}) · {d.durationMs} ms</span>
+          <span class="faint diag-time">{new Date(d.timestamp).toLocaleTimeString()}</span>
+          {#if d.error}<div class="diag-err">{d.error}</div>{/if}
+        </li>
+      {/each}
+    </ul>
+  {:else}
+    <p class="faint">No recent MCP calls recorded in this session.</p>
+  {/if}
+
   <h3>What the agent can do</h3>
   <ul class="tools">
     {#each info.tools as t (t.name)}
@@ -225,5 +279,12 @@
   .tools li { display: grid; grid-template-columns: 190px 1fr; gap: 10px; align-items: baseline; }
   .tools code { font: var(--fs-sm) var(--font-mono); color: var(--accent); }
   .tools span { font-size: var(--fs-base); }
+  .diag-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 4px; max-height: 260px; overflow: auto; }
+  .diag-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 6px 8px; border-radius: var(--radius); background: var(--bg-raised); border: 1px solid var(--line); font-size: var(--fs-sm); }
+  .diag-list li.err { border-color: var(--danger, #c44); }
+  .diag-status { font-weight: 700; font-size: 11px; padding: 1px 5px; border-radius: 4px; background: var(--danger, #c44); color: #fff; }
+  .diag-status.ok { background: var(--ok, #3b8a57); }
+  .diag-time { margin-left: auto; }
+  .diag-err { width: 100%; color: var(--danger, #e06c75); font-family: var(--font-mono); font-size: var(--fs-xs, 12px); }
   .link { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }
 </style>

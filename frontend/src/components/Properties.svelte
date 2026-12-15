@@ -37,8 +37,22 @@
   let tagInput = $state('');
   let showTagInput = $state(false);
   let tagEl = $state<HTMLInputElement | null>(null);
+  let rollups = $state<Record<string, { value: unknown; display: string; count: number }>>({});
   // autofocus only applies on page load; focus the supertag box when it appears.
   $effect(() => { if (showTagInput) tagEl?.focus(); });
+
+  const hasRollups = $derived(fields.some((f) => f.type === 'rollup'));
+  $effect(() => {
+    const id = node?.id;
+    const rev = doc.externalVersion;
+    void rev;
+    if (!id || !hasRollups) { rollups = {}; return; }
+    let cancelled = false;
+    api.get<Record<string, { value: unknown; display: string; count: number }>>(`nodes/${encodeURIComponent(id)}/rollups`)
+      .then((r) => { if (!cancelled) rollups = r ?? {}; })
+      .catch(() => { if (!cancelled) rollups = {}; });
+    return () => { cancelled = true; };
+  });
 
   function display(value: unknown): string {
     if (value === null || value === undefined) return '';
@@ -164,6 +178,11 @@
                 ariaLabel={field.name}
                 disabled={!!node.locked || prefs.reading}
                 onchange={(next) => setValue(field.key, next ?? '')} />
+            {:else if field.type === 'rollup'}
+              {@const rv = rollups[field.key]}
+              <span class="rollup-pill" title={`Computed rollup (${field.rollup?.aggregate ?? 'count'} of ${field.rollup?.relation || 'backlinks'}${field.rollup?.tag ? ' #' + field.rollup.tag : ''})`}>
+                {rv ? rv.display : '…'}
+              </span>
             {:else if field.type === 'checkbox'}
               <input type="checkbox" aria-label={field.name} checked={value === true || value === 'true'} onchange={(e) => setValue(field.key, (e.target as HTMLInputElement).checked)} />
             {:else if field.type === 'select' || field.type === 'status'}
@@ -267,6 +286,7 @@
   .clear { border: 0; background: none; color: var(--text-faint); padding: 4px; border-radius: var(--radius-sm); opacity: 0; }
   dd:hover .clear { opacity: 1; }
   .problem { font-size: var(--fs-xs); color: var(--warn); white-space: nowrap; }
+  .rollup-pill { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: var(--radius-sm); background: var(--bg-raised); border: 1px solid var(--line); color: var(--text-soft); font: var(--fs-sm) var(--font-mono); }
   .node-link { border: 0; background: none; color: var(--accent); padding: 4px 8px; text-decoration: underline; text-underline-offset: 3px; }
   .chips { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
   .chip { padding: 0; gap: 0; }

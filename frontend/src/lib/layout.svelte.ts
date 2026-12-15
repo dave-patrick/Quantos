@@ -13,6 +13,7 @@ export interface Tab extends TabSpec {
   pinned: boolean;
   scroll: number;
   lastActive: number;
+  stack?: string;
 }
 
 export interface Pane { id: string; tabs: Tab[]; active: string | null; back: TabSpec[]; forward: TabSpec[]; tabSide: 'top' | 'bottom' | 'left' | 'right' }
@@ -146,6 +147,38 @@ class Layout {
     const pane = this.panes[paneIndex];
     pane.tabs = [...pane.tabs.filter((t) => t.pinned), ...pane.tabs.filter((t) => !t.pinned)];
     this.persist();
+  }
+
+  stackTab(paneIndex: number, key: string, stackName: string) {
+    const tab = this.panes[paneIndex]?.tabs.find((t) => t.key === key);
+    if (!tab) return;
+    const clean = stackName.trim();
+    tab.stack = clean || undefined;
+    this.persist();
+  }
+
+  unstackTab(paneIndex: number, key: string) {
+    const tab = this.panes[paneIndex]?.tabs.find((t) => t.key === key);
+    if (!tab || !tab.stack) return;
+    tab.stack = undefined;
+    this.persist();
+  }
+
+  stackMembers(paneIndex: number, stackName: string): Tab[] {
+    const pane = this.panes[paneIndex];
+    if (!pane || !stackName) return [];
+    return pane.tabs.filter((t) => t.stack?.toLowerCase() === stackName.toLowerCase());
+  }
+
+  cycleStack(paneIndex = this.activePane, dir = 1) {
+    const pane = this.panes[paneIndex];
+    const current = pane?.tabs.find((t) => t.key === pane.active);
+    if (!pane || !current?.stack) return;
+    const members = this.stackMembers(paneIndex, current.stack);
+    if (members.length < 2) return;
+    const idx = members.findIndex((t) => t.key === current.key);
+    const next = members[(idx + dir + members.length) % members.length];
+    if (next) this.activate(paneIndex, next.key);
   }
 
   async back(paneIndex = this.activePane) { await this.travel(paneIndex, 'back'); }

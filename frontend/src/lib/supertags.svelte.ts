@@ -2,7 +2,14 @@ import { api } from './api';
 import { onChange } from './events';
 import { app } from './state.svelte';
 
-export type FieldType = 'text' | 'number' | 'date' | 'datetime' | 'checkbox' | 'select' | 'multiselect' | 'node' | 'nodes' | 'url' | 'email' | 'person' | 'status';
+export type FieldType = 'text' | 'number' | 'date' | 'datetime' | 'checkbox' | 'select' | 'multiselect' | 'node' | 'nodes' | 'url' | 'email' | 'person' | 'status' | 'rollup';
+
+export interface RollupDef {
+  relation?: string | null;
+  tag?: string | null;
+  property?: string | null;
+  aggregate: 'count' | 'completed_percent' | 'sum' | 'avg' | 'min' | 'max';
+}
 
 export interface FieldDef {
   name: string;
@@ -13,6 +20,7 @@ export interface FieldDef {
   default?: unknown;
   description?: string;
   inherited?: string;    // supertag the field came from
+  rollup?: RollupDef | null;
 }
 
 export interface Supertag {

@@ -149,6 +149,17 @@ register(
   { id: 'pane.focus.other', title: 'Focus other pane', group: 'Layout', keys: 'Mod+Alt+ArrowRight', run: () => { if (layout.panes.length > 1) layout.activePane = layout.activePane ? 0 : 1; } },
   { id: 'tab.next', title: 'Next tab', group: 'Layout', icon: 'arrow-right', when: () => layout.pane.tabs.length > 1, run: () => cycleTab(1) },
   { id: 'tab.previous', title: 'Previous tab', group: 'Layout', icon: 'arrow-left', when: () => layout.pane.tabs.length > 1, run: () => cycleTab(-1) },
+  { id: 'tab.stack', title: 'Stack current tab…', group: 'Layout', icon: 'layers', when: () => !!layout.activeTab, run: async () => {
+    const tab = layout.activeTab;
+    if (!tab) return;
+    const name = await app.ask('Stack tab', { message: 'Group related tabs under a shared stack name.', placeholder: 'Stack name', value: tab.stack ?? '', confirmLabel: 'Save' });
+    if (name !== null) layout.stackTab(layout.activePane, tab.key, name);
+  } },
+  { id: 'tab.unstack', title: 'Remove tab from stack', group: 'Layout', icon: 'x', when: () => !!layout.activeTab?.stack, run: () => {
+    const tab = layout.activeTab;
+    if (tab) layout.unstackTab(layout.activePane, tab.key);
+  } },
+  { id: 'tab.stack.next', title: 'Next tab in stack', group: 'Layout', icon: 'arrow-right', when: () => !!layout.activeTab?.stack && layout.stackMembers(layout.activePane, layout.activeTab.stack).length > 1, run: () => layout.cycleStack(layout.activePane, 1) },
   { id: 'tab.close', title: 'Close tab', group: 'Layout', keys: 'Mod+W', icon: 'x', run: () => { const p = layout.pane; if (p.active) layout.close(layout.activePane, p.active); } },
   { id: 'tab.pin', title: 'Pin or unpin tab', group: 'Layout', icon: 'pin', run: () => { const p = layout.pane; if (p.active) layout.togglePin(layout.activePane, p.active); } },
   { id: 'sidebar.left', title: 'Toggle left sidebar', group: 'Layout', keys: 'Mod+[', icon: 'panel-left', run: () => (app.leftOpen = !app.leftOpen) },

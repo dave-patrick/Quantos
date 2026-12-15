@@ -85,6 +85,21 @@ public static class VaultEndpoints
             return Results.NoContent();
         });
 
+        api.MapGet("/mcp/diagnostics", (VaultHost host, HttpContext ctx) =>
+        {
+            if (ctx.Actor().Kind is not (Core.Security.ActorKind.User or Core.Security.ActorKind.Cli))
+                throw new QuantosException("Only you can view MCP diagnostics.", 403);
+            return host.Require().Mcp.Diagnostics.Recent();
+        });
+
+        api.MapDelete("/mcp/diagnostics", (VaultHost host, HttpContext ctx) =>
+        {
+            if (ctx.Actor().Kind is not (Core.Security.ActorKind.User or Core.Security.ActorKind.Cli))
+                throw new QuantosException("Only you can clear MCP diagnostics.", 403);
+            host.Require().Mcp.Diagnostics.Clear();
+            return Results.NoContent();
+        });
+
         api.MapPut("/config/{name}", (VaultHost host, HttpContext ctx, string name, JsonNode? body) =>
         {
             var session = host.Require();

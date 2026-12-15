@@ -7,6 +7,8 @@ namespace Quantos.Backend.Api;
 
 public sealed record BackupNoteBody(string Path);
 public sealed record BackupRestoreBody(string? Folder);
+public sealed record BackupEncryptBody(string Password, string? OutputPath, string? UploadUrl);
+public sealed record BackupRestoreEncryptedBody(string Password, string? FilePath, string? DownloadUrl, string? Folder);
 
 /// <summary>Rolling backups (Release 1.1): status, settings, back up now, verify and restore.</summary>
 public static class BackupEndpoints
@@ -52,6 +54,18 @@ public static class BackupEndpoints
         {
             PersonOnly(ctx);
             return new { folder = host.Require().Backups.RestoreToFolder(name, body.Folder, ctx.Actor()) };
+        });
+
+        api.MapPost("/{name}/encrypt", async (VaultHost host, HttpContext ctx, string name, BackupEncryptBody body) =>
+        {
+            PersonOnly(ctx);
+            return await host.Require().Backups.ExportEncryptedAsync(name, body.Password, body.OutputPath, body.UploadUrl, ctx.Actor(), ctx.RequestAborted);
+        });
+
+        api.MapPost("/restore-encrypted", async (VaultHost host, HttpContext ctx, BackupRestoreEncryptedBody body) =>
+        {
+            PersonOnly(ctx);
+            return new { folder = await host.Require().Backups.RestoreEncryptedAsync(body.Password, body.FilePath, body.DownloadUrl, body.Folder, ctx.Actor(), ctx.RequestAborted) };
         });
     }
 }

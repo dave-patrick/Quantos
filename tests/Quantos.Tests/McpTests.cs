@@ -11,7 +11,7 @@ public class McpTests
     public void The_agent_tools_are_the_ones_the_guide_lists()
     {
         var names = McpTools.List.Select(t => t.Name).ToList();
-        Assert.Equal(["search_notes", "read_note", "create_note", "append_to_note", "list_tasks", "create_task", "complete_task", "run_query", "capture"], names);
+        Assert.Equal(["search_notes", "read_note", "create_note", "update_note", "append_to_note", "list_tasks", "create_task", "complete_task", "run_query", "capture", "batch_edit"], names);
         Assert.All(McpTools.List, t => Assert.False(string.IsNullOrWhiteSpace(t.Description)));
     }
 

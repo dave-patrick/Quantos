@@ -108,9 +108,11 @@ public sealed class McpHttpTests : IAsyncLifetime
 
         var list = await Json(await http.PostAsync("mcp", Rpc(new { jsonrpc = "2.0", id = 3, method = "tools/list" })));
         var names = list["result"]!["tools"]!.AsArray().Select(t => t!["name"]!.ToString()).ToList();
-        Assert.Equal(9, names.Count);
+        Assert.Equal(11, names.Count);
         Assert.Contains("search_notes", names);
         Assert.Contains("create_note", names);
+        Assert.Contains("update_note", names);
+        Assert.Contains("batch_edit", names);
 
         var unknown = await Json(await http.PostAsync("mcp", Rpc(new { jsonrpc = "2.0", id = 4, method = "resources/list" })));
         Assert.Equal(-32601, unknown["error"]!["code"]!.GetValue<int>());

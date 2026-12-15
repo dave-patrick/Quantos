@@ -532,6 +532,7 @@ public sealed class Client : IDisposable
 
     public Task<JsonNode?> Get(string path) => Send(HttpMethod.Get, path, null);
     public Task<JsonNode?> Post(string path, object body) => Send(HttpMethod.Post, path, body);
+    public Task<JsonNode?> Put(string path, object body) => Send(HttpMethod.Put, path, body);
     public Task<JsonNode?> Patch(string path, object body) => Send(HttpMethod.Patch, path, body);
     public void Dispose() => _http.Dispose();
 

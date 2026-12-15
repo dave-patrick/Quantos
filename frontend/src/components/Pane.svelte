@@ -3,15 +3,29 @@
   import { menu as menuKeys } from '../lib/menu';
   import { layout, type Pane, type Tab } from '../lib/layout.svelte';
   import { docs } from '../lib/docs.svelte';
+  import { app } from '../lib/state.svelte';
   import Icon from './Icon.svelte';
   import TabView from './TabView.svelte';
 
   let { pane, index, today }: { pane: Pane; index: number; today: string } = $props();
 
   const active = $derived(pane.tabs.find((t) => t.key === pane.active) ?? null);
+  const activeStack = $derived(active?.stack ? layout.stackMembers(index, active.stack) : []);
   const focused = $derived(layout.activePane === index);
   let menu = $state<{ tab: Tab; x: number; y: number } | null>(null);
+  let stackOpen = $state(false);
   let dragKey: string | null = null;
+
+  async function promptStack(tab: Tab) {
+    const name = await app.ask('Stack tab', {
+      message: 'Group related tabs under a shared stack name so you can switch between them from one badge.',
+      placeholder: 'Stack name (e.g. Project Atlas)',
+      value: tab.stack ?? '',
+      confirmLabel: 'Save'
+    });
+    if (name === null) return;
+    layout.stackTab(index, tab.key, name);
+  }
 
   function dirty(tab: Tab) {
     if (!tab.nodeId) return false;
@@ -80,7 +94,27 @@
     </div>
   </div>
   {#if active}
-    <button class="close-active" aria-label="Close {active.title}" title="Close tab" onclick={() => layout.close(index, active!.key)}>×</button>
+    <div class="pane-corner">
+      {#if active.stack && activeStack.length > 0}
+        <div class="stack-wrap">
+          <button class="stack-badge" title={`Tab stack: ${active.stack} (${activeStack.length} tabs)`} aria-expanded={stackOpen} onclick={() => (stackOpen = !stackOpen)}>
+            <span class="stack-count">{activeStack.length}</span>
+            <span class="stack-name">{active.stack}</span>
+          </button>
+          {#if stackOpen}
+            <div class="stack-menu" role="menu" aria-label={`Tabs in ${active.stack}`}>
+              {#each activeStack as st (st.key)}
+                <button role="menuitem" class:current={st.key === active.key} onclick={() => { layout.activate(index, st.key); stackOpen = false; }}>
+                  {st.title}
+                </button>
+              {/each}
+              <button role="menuitem" class="unstack" onclick={() => { layout.unstackTab(index, active!.key); stackOpen = false; }}>Remove this tab from stack</button>
+            </div>
+          {/if}
+        </div>
+      {/if}
+      <button class="close-active" aria-label="Close {active.title}" title="Close tab" onclick={() => layout.close(index, active!.key)}>×</button>
+    </div>
   {/if}
 
   <div class="content">
@@ -101,6 +135,8 @@
   <button class="backdrop" aria-label="Close menu" onclick={() => (menu = null)}></button>
   <div class="menu" style="left:{menu.x}px; top:{menu.y}px" role="menu" tabindex="-1" use:menuKeys={{ onclose: () => (menu = null) }}>
     <button role="menuitem" onclick={() => { layout.togglePin(index, menu!.tab.key); menu = null; }}>{menu.tab.pinned ? 'Unpin tab' : 'Pin tab'}</button>
+    <button role="menuitem" onclick={() => { const t = menu!.tab; menu = null; void promptStack(t); }}>{menu.tab.stack ? `Change stack (${menu.tab.stack})…` : 'Stack tab…'}</button>
+    {#if menu.tab.stack}<button role="menuitem" onclick={() => { layout.unstackTab(index, menu!.tab.key); menu = null; }}>Remove from stack</button>{/if}
     <button role="menuitem" onclick={() => { const t = menu!.tab; menu = null; layout.open({ kind: t.kind, nodeId: t.nodeId, arg: t.arg, title: t.title }, 'other'); }}>Open in other pane</button>
     <button role="menuitem" onclick={() => { layout.closeOthers(index, menu!.tab.key); menu = null; }}>Close other tabs</button>
     <button role="menuitem" onclick={() => { layout.close(index, menu!.tab.key); menu = null; }}>Close tab</button>
@@ -116,7 +152,18 @@
   .tab-button { display: flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; cursor: default; }
   .tab-button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius-sm); }
   .title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .close-active { position: absolute; top: 6px; right: 7px; z-index: 5; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-faint); font-size: var(--fs-lg); line-height: 1; opacity: .7; cursor: pointer; }
+  .pane-corner { position: absolute; top: 6px; right: 7px; z-index: 5; display: flex; align-items: center; gap: 4px; }
+  .stack-wrap { position: relative; }
+  .stack-badge { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px 0 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg-raised); color: var(--text-soft); font: var(--fs-xs) var(--font-mono); cursor: pointer; }
+  .stack-badge:hover, .stack-badge:focus-visible { border-color: var(--accent); color: var(--text); outline: none; }
+  .stack-count { display: inline-grid; place-items: center; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 999px; background: var(--accent); color: var(--accent-ink, #fff); font-size: 10px; font-weight: 700; }
+  .stack-name { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stack-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 190px; padding: 4px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--bg-panel); box-shadow: 0 8px 24px rgb(0 0 0 / .35); display: grid; gap: 2px; }
+  .stack-menu button { text-align: left; border: 0; background: none; color: var(--text-soft); padding: 6px 8px; border-radius: var(--radius-sm); font-size: var(--fs-sm); cursor: pointer; }
+  .stack-menu button:hover { background: var(--bg-hover); color: var(--text); }
+  .stack-menu button.current { color: var(--accent); font-weight: 600; }
+  .stack-menu button.unstack { border-top: 1px solid var(--line); margin-top: 2px; padding-top: 6px; color: var(--text-muted); }
+  .close-active { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-faint); font-size: var(--fs-lg); line-height: 1; opacity: .7; cursor: pointer; }
   .close-active:hover, .close-active:focus-visible { opacity: 1; background: var(--bg-hover); color: var(--text); outline: none; }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
   /* Views size themselves to the pane, not the window: a split pane is often half as wide. */  

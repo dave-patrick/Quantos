@@ -30,4 +30,8 @@ describe('field rules (forms block, properties warn)', () => {
     expect(fieldProblem(f('multiselect', opts), ['draft', 'lost'])).not.toBeNull();
     expect(fieldProblem(f('multiselect', opts), ['draft', 'final'])).toBeNull();
   });
+  it('treats rollup fields as computed and never flags them invalid', () => {
+    expect(fieldProblem(f('rollup', { required: true }), undefined)).toBeNull();
+    expect(fieldProblem(f('rollup'), '')).toBeNull();
+  });
 });

@@ -25,7 +25,11 @@ public sealed record BackupSettings
     /// unless this is on. When it is, their files go into the backup under "linked/&lt;name&gt;/".
     /// </summary>
     public bool IncludeLinked { get; init; } = true;
+    /// <summary>Optional additional local/network folders that receive a copy of each new backup.</summary>
+    public List<string>? ExtraFolders { get; init; }
 }
+
+public sealed record EncryptedBackupResult(string? Path, string? UploadUrl, long Size, string Sha256);
 
 public sealed record BackupInfo(string Name, string Path, DateTimeOffset Created, long Size, int Files);
 public sealed record BackupFile(string Path, long Size, string Sha256);
@@ -43,6 +47,14 @@ public sealed record BackupStatus(BackupSettings Settings, string Folder, DateTi
 public sealed partial class BackupService : IDisposable
 {
     public const string ManifestName = "quantos-backup.json";
+    public const int MinEncryptionPasswordLength = 12;
+    private static readonly byte[] EncryptedMagic = "QBAK0001"u8.ToArray();
+    private const int Pbkdf2Iterations = 600_000;
+    private const int SaltSize = 32;
+    private const int NonceSize = 12;
+    private const int TagSize = 16;
+    private const int KeySize = 32;
+    private static readonly HttpClient SharedHttp = new() { Timeout = TimeSpan.FromMinutes(10) };
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     // Not part of a backup: rebuildable or transient things, the lock, and exports (copies of notes).
     private static readonly string[] Skip = [".git", "exports", ".state/journal", ".state/backend.lock"];
@@ -81,6 +93,27 @@ public sealed partial class BackupService : IDisposable
             try { Directory.CreateDirectory(folder); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { throw new QuantosException($"Can't use that folder: {ex.Message}"); }
             settings = settings with { Folder = folder };
+        }
+        if (settings.ExtraFolders is { Count: > 0 })
+        {
+            var primary = Path.GetFullPath(string.IsNullOrWhiteSpace(settings.Folder) ? _defaultFolder : settings.Folder!);
+            var cleaned = new List<string>();
+            foreach (var raw in settings.ExtraFolders)
+            {
+                if (string.IsNullOrWhiteSpace(raw)) continue;
+                var full = Path.GetFullPath(raw.Trim());
+                if (IsInside(full, _writes.Vault.Root)) throw new QuantosException($"Extra backup folder '{full}' must be outside the vault.");
+                if (string.Equals(full.TrimEnd('\\', '/'), primary.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase)) continue;
+                if (cleaned.Any(x => string.Equals(x.TrimEnd('\\', '/'), full.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))) continue;
+                try { Directory.CreateDirectory(full); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { throw new QuantosException($"Can't use extra backup folder '{full}': {ex.Message}"); }
+                cleaned.Add(full);
+            }
+            settings = settings with { ExtraFolders = cleaned.Count > 0 ? cleaned : null };
+        }
+        else
+        {
+            settings = settings with { ExtraFolders = null };
         }
         Directory.CreateDirectory(Path.GetDirectoryName(_settingsFile)!);
         AtomicFile.WriteAllText(_settingsFile, JsonSerializer.Serialize(settings, Json));
@@ -235,7 +268,30 @@ public sealed partial class BackupService : IDisposable
         var problems = Verify(partial);
         if (problems.Count > 0) { File.Delete(partial); throw new QuantosException("The backup didn't check out: " + problems[0]); }
         File.Move(partial, final, overwrite: false);
+        MirrorToExtraFolders(final, name, s);
         return new BackupInfo(name, final, created, new FileInfo(final).Length, files.Count);
+    }
+
+    private void MirrorToExtraFolders(string sourceZip, string name, BackupSettings settings)
+    {
+        if (settings.ExtraFolders is not { Count: > 0 }) return;
+        foreach (var extra in settings.ExtraFolders)
+        {
+            try
+            {
+                Directory.CreateDirectory(extra);
+                var dest = Path.Combine(extra, name);
+                var partial = dest + ".partial";
+                File.Copy(sourceZip, partial, overwrite: true);
+                File.Move(partial, dest, overwrite: true);
+                PruneFolder(extra, settings.Keep);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Keep primary backup intact; record the mirror warning in _error only if needed.
+                _error = $"Backed up locally, but couldn't copy to {extra}: {ex.Message}";
+            }
+        }
     }
 
     /// <summary>Re-reads a backup and compares every file with its recorded hash. Empty means sound.</summary>
@@ -268,11 +324,19 @@ public sealed partial class BackupService : IDisposable
     }
 
     /// <summary>Keeps the newest backups; deletes only this vault's own backup files beyond that number.</summary>
-    private void Prune()
+    private void Prune() => PruneFolder(Folder, Settings.Keep);
+
+    private void PruneFolder(string folder, int keep)
     {
-        foreach (var old in List().Skip(Settings.Keep))
+        if (!Directory.Exists(folder)) return;
+        var items = Directory.EnumerateFiles(folder, Prefix + "*.zip")
+            .Select(f => (Path: f, Stamp: StampOf(Path.GetFileName(f))))
+            .Where(x => x.Stamp is not null)
+            .OrderByDescending(x => x.Stamp)
+            .Skip(keep);
+        foreach (var old in items)
             try { File.Delete(old.Path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-        foreach (var stale in Directory.EnumerateFiles(Folder, Prefix + "*.zip.partial").Where(f => DateTime.Now - File.GetLastWriteTime(f) > TimeSpan.FromHours(1)))
+        foreach (var stale in Directory.EnumerateFiles(folder, Prefix + "*.zip.partial").Where(f => DateTime.Now - File.GetLastWriteTime(f) > TimeSpan.FromHours(1)))
             try { File.Delete(stale); } catch (IOException) { }
     }
 
@@ -366,6 +430,192 @@ public sealed partial class BackupService : IDisposable
         }
         PointLinkedFoldersAtTheRestoredCopies(target, source);
         return target;
+    }
+
+    /// <summary>
+    /// Encrypts a verified backup ZIP with AES-256-GCM (PBKDF2-HMAC-SHA256 key derivation).
+    /// Envelope: "QBAK0001" (8) | iterations uint32 LE (4) | salt (32) | nonce (12) | tag (16) | ciphertext.
+    /// </summary>
+    public static byte[] EncryptBytes(byte[] plaintext, string password, int iterations = Pbkdf2Iterations)
+    {
+        ValidatePassword(password);
+        var salt = RandomNumberGenerator.GetBytes(SaltSize);
+        var nonce = RandomNumberGenerator.GetBytes(NonceSize);
+        var key = Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, HashAlgorithmName.SHA256, KeySize);
+        var ciphertext = new byte[plaintext.Length];
+        var tag = new byte[TagSize];
+        try
+        {
+            using var aes = new AesGcm(key, TagSize);
+            aes.Encrypt(nonce, plaintext, ciphertext, tag, EncryptedMagic);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(key);
+        }
+
+        var output = new byte[EncryptedMagic.Length + 4 + SaltSize + NonceSize + TagSize + ciphertext.Length];
+        var offset = 0;
+        Buffer.BlockCopy(EncryptedMagic, 0, output, offset, EncryptedMagic.Length); offset += EncryptedMagic.Length;
+        BitConverter.TryWriteBytes(output.AsSpan(offset, 4), (uint)iterations); offset += 4;
+        Buffer.BlockCopy(salt, 0, output, offset, SaltSize); offset += SaltSize;
+        Buffer.BlockCopy(nonce, 0, output, offset, NonceSize); offset += NonceSize;
+        Buffer.BlockCopy(tag, 0, output, offset, TagSize); offset += TagSize;
+        Buffer.BlockCopy(ciphertext, 0, output, offset, ciphertext.Length);
+        return output;
+    }
+
+    /// <summary>Decrypts and authenticates a <c>.qbak</c> encrypted backup envelope.</summary>
+    public static byte[] DecryptBytes(byte[] encrypted, string password)
+    {
+        ValidatePassword(password);
+        var headerLen = EncryptedMagic.Length + 4 + SaltSize + NonceSize + TagSize;
+        if (encrypted.Length < headerLen || !encrypted.AsSpan(0, EncryptedMagic.Length).SequenceEqual(EncryptedMagic))
+            throw new QuantosException("That file isn't a Quantos encrypted backup.");
+        var offset = EncryptedMagic.Length;
+        var iterations = BitConverter.ToUInt32(encrypted.AsSpan(offset, 4)); offset += 4;
+        if (iterations is < 10_000 or > 10_000_000)
+            throw new QuantosException("This encrypted backup has an unsupported key derivation header.");
+        var salt = encrypted.AsSpan(offset, SaltSize); offset += SaltSize;
+        var nonce = encrypted.AsSpan(offset, NonceSize); offset += NonceSize;
+        var tag = encrypted.AsSpan(offset, TagSize); offset += TagSize;
+        var ciphertext = encrypted.AsSpan(offset);
+        var key = Rfc2898DeriveBytes.Pbkdf2(password, salt, (int)iterations, HashAlgorithmName.SHA256, KeySize);
+        var plaintext = new byte[ciphertext.Length];
+        try
+        {
+            using var aes = new AesGcm(key, TagSize);
+            aes.Decrypt(nonce, ciphertext, tag, plaintext, EncryptedMagic);
+            return plaintext;
+        }
+        catch (CryptographicException)
+        {
+            throw new QuantosException("Wrong password or damaged encrypted backup.");
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(key);
+        }
+    }
+
+    /// <summary>
+    /// Encrypts an existing backup and either saves it to a local <c>.qbak</c> file or uploads it
+    /// to a user-supplied presigned HTTPS PUT URL (such as Cloudflare R2 or S3).
+    /// </summary>
+    public async Task<EncryptedBackupResult> ExportEncryptedAsync(
+        string name, string password, string? outputPath, string? uploadUrl, Actor actor, CancellationToken ct = default)
+    {
+        _writes.Permissions.Demand(actor, Permission.Read, "Create an encrypted backup");
+        ValidatePassword(password);
+        var source = Resolve(name);
+        var problems = Verify(source);
+        if (problems.Count > 0) throw new QuantosException("This backup is damaged: " + problems[0]);
+
+        var plain = await File.ReadAllBytesAsync(source, ct);
+        var encrypted = await Task.Run(() => EncryptBytes(plain, password), ct);
+        var sha = Convert.ToHexString(SHA256.HashData(encrypted)).ToLowerInvariant();
+
+        if (!string.IsNullOrWhiteSpace(uploadUrl))
+        {
+            var uri = ValidateRemoteUrl(uploadUrl);
+            using var req = new HttpRequestMessage(HttpMethod.Put, uri)
+            {
+                Content = new ByteArrayContent(encrypted)
+            };
+            // Presigned S3/R2 URLs sign headers strictly; avoid adding extra custom headers.
+            using var resp = await SharedHttp.SendAsync(req, ct);
+            if (!resp.IsSuccessStatusCode)
+                throw new QuantosException($"Upload failed ({(int)resp.StatusCode} {resp.ReasonPhrase}). Check that your presigned URL hasn't expired.");
+            return new EncryptedBackupResult(null, uri.GetLeftPart(UriPartial.Path), encrypted.Length, sha);
+        }
+
+        var dest = string.IsNullOrWhiteSpace(outputPath)
+            ? Path.Combine(Folder, Path.GetFileNameWithoutExtension(name) + ".qbak")
+            : Path.GetFullPath(outputPath.Trim());
+        if (IsInside(dest, _writes.Vault.Root))
+            throw new QuantosException("Save the encrypted backup outside the vault.");
+        Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+        var partial = dest + ".partial";
+        await File.WriteAllBytesAsync(partial, encrypted, ct);
+        File.Move(partial, dest, overwrite: true);
+        return new EncryptedBackupResult(dest, null, encrypted.Length, sha);
+    }
+
+    /// <summary>
+    /// Decrypts a <c>.qbak</c> backup from a local file or presigned HTTPS GET URL, verifies every
+    /// file hash against its manifest, and restores it into a new folder (never over the open vault).
+    /// </summary>
+    public async Task<string> RestoreEncryptedAsync(
+        string password, string? filePath, string? downloadUrl, string? folder, Actor actor, CancellationToken ct = default)
+    {
+        _writes.Permissions.Demand(actor, Permission.Read, "Restore an encrypted backup");
+        ValidatePassword(password);
+        if (string.IsNullOrWhiteSpace(filePath) && string.IsNullOrWhiteSpace(downloadUrl))
+            throw new QuantosException("Choose a local .qbak file or provide a presigned download URL.");
+
+        byte[] encrypted;
+        if (!string.IsNullOrWhiteSpace(downloadUrl))
+        {
+            var uri = ValidateRemoteUrl(downloadUrl);
+            using var resp = await SharedHttp.GetAsync(uri, ct);
+            if (!resp.IsSuccessStatusCode)
+                throw new QuantosException($"Download failed ({(int)resp.StatusCode} {resp.ReasonPhrase}). Check that your presigned URL hasn't expired.");
+            encrypted = await resp.Content.ReadAsByteArrayAsync(ct);
+        }
+        else
+        {
+            var full = Path.GetFullPath(filePath!.Trim());
+            if (!File.Exists(full)) throw new QuantosException("That encrypted backup file wasn't found.", 404);
+            encrypted = await File.ReadAllBytesAsync(full, ct);
+        }
+
+        var zipBytes = await Task.Run(() => DecryptBytes(encrypted, password), ct);
+        var tempZip = Path.Combine(Path.GetTempPath(), $"quantos-restore-{Guid.NewGuid():N}.zip");
+        try
+        {
+            await File.WriteAllBytesAsync(tempZip, zipBytes, ct);
+            var problems = Verify(tempZip);
+            if (problems.Count > 0) throw new QuantosException("This backup is damaged: " + problems[0]);
+
+            var target = string.IsNullOrWhiteSpace(folder)
+                ? Path.Combine(Path.GetDirectoryName(_writes.Vault.Root.TrimEnd('\\', '/'))!, $"{Path.GetFileName(_writes.Vault.Root.TrimEnd('\\', '/'))} (restored {DateTimeOffset.Now:yyyy-MM-dd HHmm})")
+                : Path.GetFullPath(folder.Trim());
+            if (Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any())
+                throw new QuantosException($"{target} already exists and isn't empty. Choose another folder.");
+
+            Directory.CreateDirectory(target);
+            using (var zip = ZipFile.OpenRead(tempZip))
+            {
+                foreach (var e in zip.Entries.Where(e => e.FullName != ManifestName && !e.FullName.EndsWith('/')))
+                {
+                    var dest = Path.GetFullPath(Path.Combine(target, e.FullName));
+                    if (!IsInside(dest, target)) continue;
+                    Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+                    e.ExtractToFile(dest, overwrite: false);
+                }
+            }
+            PointLinkedFoldersAtTheRestoredCopies(target, tempZip);
+            return target;
+        }
+        finally
+        {
+            try { if (File.Exists(tempZip)) File.Delete(tempZip); } catch (IOException) { }
+        }
+    }
+
+    private static void ValidatePassword(string? password)
+    {
+        if (string.IsNullOrEmpty(password) || password.Length < MinEncryptionPasswordLength)
+            throw new QuantosException($"Use a password of at least {MinEncryptionPasswordLength} characters.");
+    }
+
+    private static Uri ValidateRemoteUrl(string raw)
+    {
+        if (!Uri.TryCreate(raw.Trim(), UriKind.Absolute, out var uri))
+            throw new QuantosException("Enter a valid HTTPS URL.");
+        if (uri.Scheme == Uri.UriSchemeHttps) return uri;
+        if (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback) return uri;
+        throw new QuantosException("Remote backup URLs must use HTTPS.");
     }
 
     /// <summary>

@@ -103,13 +103,14 @@ public static class Mcp
             {
                 // Snippets mark hits with [[[ ]]] for the interface; agents would read those as wiki links.
                 "search_notes" => Json(await c.Get($"search?q={Uri.EscapeDataString(S("query"))}{(a["workspace"] is null ? "" : "&workspace=" + Uri.EscapeDataString(S("workspace")))}")).Replace("[[[", "").Replace("]]]", ""),
-                "read_note" => (await c.Get($"nodes/{await Program.Resolve(c, S("note"), null)}"))!["content"]!.ToString(),
+                "read_note" => await ReadNote(c, S("note"), a["include_meta"]?.GetValue<bool>() == true),
                 "create_note" => Json(await c.Post("nodes", new
                 {
                     title = S("title"), body = S("body"), workspace = a["workspace"]?.ToString() ?? "default",
                     tags = a["tags"]?.AsArray().Select(t => t!.ToString()).ToList()
                 })),
-                "append_to_note" => await AppendNote(c, S("note"), S("text")),
+                "update_note" => await UpdateNote(c, S("note"), S("content"), a["expected_hash"]?.ToString()),
+                "append_to_note" => await AppendNote(c, S("note"), S("text"), a["expected_hash"]?.ToString()),
                 "list_tasks" => Json(await c.Get($"tasks?include={(a["include_done"]?.GetValue<bool>() == true ? "all" : "open")}{(a["workspace"] is null ? "" : "&workspace=" + Uri.EscapeDataString(S("workspace")))}")),
                 "create_task" => Json(await c.Post("tasks", new
                 {
@@ -118,6 +119,7 @@ public static class Mcp
                 "complete_task" => Json(await c.Post($"tasks/{await Program.Resolve(c, S("task"), null)}/status", new { status = "done" })),
                 "run_query" => Json(await c.Post("query/text", new { text = S("query") })),
                 "capture" => Json(await c.Post("capture", new { text = S("text"), target = a["to"]?.ToString() ?? "daily" })),
+                "batch_edit" => await BatchEdit(c, o, a["operations"] as JsonArray ?? throw new McpError(-32602, "'operations' array is required."), a["stop_on_error"]?.GetValue<bool>() ?? true),
                 _ => throw new McpError(-32602, $"Unknown tool: {name}")
             };
             return new JsonObject { ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text }) };
@@ -129,11 +131,71 @@ public static class Mcp
         }
     }
 
-    private static async Task<string> AppendNote(Client c, string note, string text)
+    private static async Task<string> ReadNote(Client c, string note, bool includeMeta)
+    {
+        var n = await c.Get($"nodes/{await Program.Resolve(c, note, null)}");
+        if (!includeMeta) return n!["content"]!.ToString();
+        return Json(new JsonObject
+        {
+            ["id"] = n!["id"]?.DeepClone(),
+            ["title"] = n["title"]?.DeepClone(),
+            ["hash"] = n["hash"]?.DeepClone(),
+            ["path"] = n["path"]?.DeepClone(),
+            ["content"] = n["content"]?.DeepClone()
+        });
+    }
+
+    private static async Task<string> UpdateNote(Client c, string note, string content, string? expectedHash)
     {
         var id = await Program.Resolve(c, note, null);
+        var res = await c.Put($"nodes/{Uri.EscapeDataString(id)}", new { content, baseHash = string.IsNullOrWhiteSpace(expectedHash) ? null : expectedHash.Trim() });
+        return Json(res);
+    }
+
+    private static async Task<string> AppendNote(Client c, string note, string text, string? expectedHash)
+    {
+        var id = await Program.Resolve(c, note, null);
+        if (!string.IsNullOrWhiteSpace(expectedHash))
+        {
+            var current = await c.Get($"nodes/{Uri.EscapeDataString(id)}");
+            var hash = current?["hash"]?.ToString();
+            if (!string.Equals(hash, expectedHash.Trim(), StringComparison.Ordinal))
+                throw new ApiException(409, $"Conflict: the note changed on disk (current hash: {hash}). Read it again before appending.");
+        }
         var res = await c.Post($"nodes/{Uri.EscapeDataString(id)}/append", new { text });
         return $"Appended to {res?["title"] ?? id}.";
+    }
+
+    private static async Task<string> BatchEdit(Client c, Options o, JsonArray operations, bool stopOnError)
+    {
+        if (operations.Count == 0) throw new McpError(-32602, "Provide at least one operation in 'operations'.");
+        if (operations.Count > McpTools.MaxBatchOperations) throw new McpError(-32602, $"A batch can contain at most {McpTools.MaxBatchOperations} operations.");
+        var allowed = new HashSet<string>(StringComparer.Ordinal) { "create_note", "update_note", "append_to_note", "create_task", "complete_task", "capture" };
+        var results = new JsonArray();
+        for (var i = 0; i < operations.Count; i++)
+        {
+            if (operations[i] is not JsonObject op)
+            {
+                results.Add(new JsonObject { ["index"] = i, ["ok"] = false, ["error"] = "Operation must be an object." });
+                if (stopOnError) break;
+                continue;
+            }
+            var tool = op["tool"]?.ToString() ?? "";
+            if (!allowed.Contains(tool))
+            {
+                results.Add(new JsonObject { ["index"] = i, ["tool"] = tool, ["ok"] = false, ["error"] = $"Tool '{tool}' is not allowed inside batch_edit." });
+                if (stopOnError) break;
+                continue;
+            }
+            var sub = await Call(c, o, new JsonObject { ["name"] = tool, ["arguments"] = op["arguments"]?.DeepClone() ?? new JsonObject() });
+            var isErr = sub["isError"]?.GetValue<bool>() == true;
+            var msg = sub["content"]?[0]?["text"]?.ToString() ?? "";
+            results.Add(isErr
+                ? new JsonObject { ["index"] = i, ["tool"] = tool, ["ok"] = false, ["error"] = msg }
+                : new JsonObject { ["index"] = i, ["tool"] = tool, ["ok"] = true, ["result"] = msg });
+            if (isErr && stopOnError) break;
+        }
+        return Json(results);
     }
 
     // Compact: tool results go into an agent's context, where indentation only costs tokens.

@@ -15,7 +15,20 @@
 
   let selectedName = $state(untrack(() => tab.arg) ?? '');
   const selected = $derived(supertags.byName(selectedName));
-  let draft = $state<{ parent: string; color: string; icon: string; layout: string; template: string; autoApply: boolean; description: string; fields: { name: string; key?: string; type: FieldType; options: string; required: boolean; description: string }[] } | null>(null);
+  interface DraftField {
+    name: string;
+    key?: string;
+    type: FieldType;
+    options: string;
+    required: boolean;
+    description: string;
+    rollupRelation: string;
+    rollupTag: string;
+    rollupProperty: string;
+    rollupAggregate: 'count' | 'completed_percent' | 'sum' | 'avg' | 'min' | 'max';
+  }
+  let draft = $state<{ parent: string; color: string; icon: string; layout: string; template: string; autoApply: boolean; description: string; fields: DraftField[] } | null>(null);
+  let reuseChoice = $state('');
   let newName = $state('');
   let newScope = $state('@default');
   let scope = $state('');
@@ -26,7 +39,48 @@
   let formOpen = $state(false);
   let migrate = $state<{ field: string; toType: string; toKey: string } | null>(null);
 
-  const types: FieldType[] = ['text', 'number', 'date', 'datetime', 'checkbox', 'select', 'multiselect', 'node', 'nodes', 'person', 'url', 'email', 'status'];
+  const types: FieldType[] = ['text', 'number', 'date', 'datetime', 'checkbox', 'select', 'multiselect', 'node', 'nodes', 'person', 'url', 'email', 'status', 'rollup'];
+  const aggregates = [
+    { value: 'count', label: 'Count' },
+    { value: 'completed_percent', label: '% Done' },
+    { value: 'sum', label: 'Sum' },
+    { value: 'avg', label: 'Average' },
+    { value: 'min', label: 'Min' },
+    { value: 'max', label: 'Max' }
+  ] as const;
+
+  const reusableFields = $derived.by(() => {
+    const ownKeys = new Set((draft?.fields ?? []).map((f) => (f.key ?? f.name).toLowerCase()));
+    const out: { id: string; tagName: string; field: import('../../lib/supertags.svelte').FieldDef }[] = [];
+    for (const tag of supertags.list) {
+      if (selected && tag.name.toLowerCase() === selected.name.toLowerCase()) continue;
+      for (const f of tag.fields) {
+        if (ownKeys.has(f.key.toLowerCase()) || ownKeys.has(f.name.toLowerCase())) continue;
+        out.push({ id: `${tag.name}:${f.key}`, tagName: tag.name, field: f });
+      }
+    }
+    return out;
+  });
+
+  function reuseField() {
+    if (!draft || !reuseChoice) return;
+    const hit = reusableFields.find((r) => r.id === reuseChoice);
+    if (!hit) return;
+    const f = hit.field;
+    draft.fields.push({
+      name: f.name,
+      key: f.key,
+      type: f.type,
+      options: (f.options ?? []).join(', '),
+      required: !!f.required,
+      description: f.description ?? '',
+      rollupRelation: f.rollup?.relation ?? 'backlinks',
+      rollupTag: f.rollup?.tag ?? '',
+      rollupProperty: f.rollup?.property ?? '',
+      rollupAggregate: f.rollup?.aggregate ?? 'count'
+    });
+    reuseChoice = '';
+  }
 
   onMount(() => { supertags.load(); templatesStore.load(); vaultSettings.load().then(() => { scopeReady = true; }); });
 
@@ -60,7 +114,13 @@
       const fresh = {
         parent: t.parent ?? '', color: t.color ?? '', icon: t.icon ?? '', layout: t.layout ?? '', template: t.template ?? '', autoApply: !!t.autoApplyTemplate,
         description: t.description ?? '',
-        fields: t.fields.map((f) => ({ name: f.name, key: f.key, type: f.type, options: (f.options ?? []).join(', '), required: !!f.required, description: f.description ?? '' }))
+        fields: t.fields.map((f) => ({
+          name: f.name, key: f.key, type: f.type, options: (f.options ?? []).join(', '), required: !!f.required, description: f.description ?? '',
+          rollupRelation: f.rollup?.relation ?? 'backlinks',
+          rollupTag: f.rollup?.tag ?? '',
+          rollupProperty: f.rollup?.property ?? '',
+          rollupAggregate: f.rollup?.aggregate ?? 'count'
+        }))
       };
       const edited = draft !== null && draftFor === t.id && JSON.stringify(draft) !== baseline;
       if (edited) return;
@@ -103,8 +163,12 @@
         parent: edit.parent, color: edit.color, icon: edit.icon, layout: edit.layout, template: edit.template, autoApplyTemplate: edit.autoApply,
         description: edit.description,
         fields: edit.fields.filter((f) => f.name.trim()).map((f) => ({
-          name: f.name.trim(), key: f.key, type: f.type, required: f.required, description: f.description || undefined,
-          options: f.type === 'select' || f.type === 'multiselect' || f.type === 'status' ? f.options.split(',').map((s) => s.trim()).filter(Boolean) : undefined
+          name: f.name.trim(), key: f.key, type: f.type, required: f.type === 'rollup' ? false : f.required, description: f.description || undefined,
+          options: f.type === 'select' || f.type === 'multiselect' || f.type === 'status' ? f.options.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
+          rollup_relation: f.type === 'rollup' ? (f.rollupRelation.trim() || 'backlinks') : undefined,
+          rollup_tag: f.type === 'rollup' ? (f.rollupTag.trim() || undefined) : undefined,
+          rollup_property: f.type === 'rollup' ? (f.rollupProperty.trim() || undefined) : undefined,
+          rollup_aggregate: f.type === 'rollup' ? f.rollupAggregate : undefined
         }))
       });
       if (draft === edit) baseline = JSON.stringify(edit); // saved: next server copy replaces this draft
@@ -194,15 +258,36 @@
         <div class="field">
           <input class="input name" bind:value={f.name} placeholder="Field name" aria-label="Field name" title={selected.fields[i] ? `Stored as “${selected.allFields.find((x) => x.name === selected.fields[i].name)?.key}” in each note` : ''} />
           <select class="input type" aria-label="Field type" bind:value={f.type}>{#each types as t (t)}<option value={t}>{t}</option>{/each}</select>
-          {#if f.type === 'select' || f.type === 'multiselect' || f.type === 'status'}<input class="input opts" bind:value={f.options} placeholder="Options, comma separated" aria-label="Options for {f.name || 'this field'}" />{:else}<span class="opts"></span>{/if}
-          <label class="check"><input type="checkbox" bind:checked={f.required} /> required</label>
+          {#if f.type === 'select' || f.type === 'multiselect' || f.type === 'status'}
+            <input class="input opts" bind:value={f.options} placeholder="Options, comma separated" aria-label="Options for {f.name || 'this field'}" />
+          {:else if f.type === 'rollup'}
+            <select class="input rollup-agg" aria-label="Rollup aggregate" bind:value={f.rollupAggregate}>
+              {#each aggregates as agg (agg.value)}<option value={agg.value}>{agg.label}</option>{/each}
+            </select>
+            <input class="input rollup-part" bind:value={f.rollupRelation} placeholder="backlinks or field key" aria-label="Rollup relation" title="Relation: 'backlinks' or a node/nodes field key" />
+            <input class="input rollup-part" bind:value={f.rollupTag} placeholder="tag filter (e.g. task)" aria-label="Rollup tag filter" />
+            {#if f.rollupAggregate !== 'count'}
+              <input class="input rollup-part" bind:value={f.rollupProperty} placeholder={f.rollupAggregate === 'completed_percent' ? 'status' : 'property key'} aria-label="Rollup target property" />
+            {/if}
+          {:else}<span class="opts"></span>{/if}
+          {#if f.type !== 'rollup'}<label class="check"><input type="checkbox" bind:checked={f.required} /> required</label>{/if}
           {#if selected.fields[i]}
             <button class="btn ghost" title="Convert existing values" onclick={() => (migrate = { field: selected.allFields.find((x) => x.name === selected.fields[i].name)?.key ?? '', toType: f.type, toKey: '' })}>Migrate…</button>
           {/if}
           <button class="icon-btn" aria-label="Remove field" onclick={() => (draft!.fields = draft!.fields.filter((_, j) => j !== i))}><Icon name="x" size={13} /></button>
         </div>
       {/each}
-      <button class="btn ghost" onclick={() => draft!.fields.push({ name: '', type: 'text', options: '', required: false, description: '' })}><Icon name="plus" size={13} /> Add field</button>
+      <div class="field-actions">
+        <button class="btn ghost" onclick={() => draft!.fields.push({ name: '', type: 'text', options: '', required: false, description: '', rollupRelation: 'backlinks', rollupTag: '', rollupProperty: '', rollupAggregate: 'count' })}><Icon name="plus" size={13} /> Add field</button>
+        {#if reusableFields.length}
+          <select class="input reuse-select" aria-label="Reuse a field from another supertag" bind:value={reuseChoice} onchange={reuseField}>
+            <option value="">Reuse field from another supertag…</option>
+            {#each reusableFields as r (r.id)}
+              <option value={r.id}>{r.field.name} ({r.field.type}) — from #{r.tagName}</option>
+            {/each}
+          </select>
+        {/if}
+      </div>
       <p class="faint small">Changing a field's type never rewrites your notes. Use Migrate to convert existing values when you're ready; values that don't convert are kept.</p>
 
       {#if migrate}
@@ -260,6 +345,10 @@
   /* The options box wraps to its own line rather than shrinking to nothing in a narrow pane. */
   .field input.opts { flex: 1 1 220px; min-width: 0; }
   .field span.opts { flex: 1 1 0; }
+  .field .rollup-agg { width: 110px; flex: none; }
+  .field .rollup-part { width: 140px; flex: 1 1 120px; }
+  .field-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
+  .reuse-select { height: 30px; width: auto; max-width: 320px; }
   .field .check { white-space: nowrap; }
   .field .btn { flex: none; }
   .field.inherited { color: var(--text-soft); font-size: var(--fs-base); gap: 12px; padding: 4px 2px; }

@@ -10,10 +10,14 @@ namespace Quantos.Core.Structure;
 
 public static class FieldTypes
 {
-    public static readonly string[] All = ["text", "number", "date", "datetime", "checkbox", "select", "multiselect", "node", "nodes", "url", "email", "person", "status"];
+    public static readonly string[] All = ["text", "number", "date", "datetime", "checkbox", "select", "multiselect", "node", "nodes", "url", "email", "person", "status", "rollup"];
+    public static readonly string[] RollupAggregates = ["count", "completed_percent", "sum", "avg", "min", "max"];
 }
 
-public sealed record FieldDef(string Name, string Key, string Type, IReadOnlyList<string>? Options, bool Required, object? Default, string? Description, string? Inherited);
+public sealed record RollupDef(string? Relation, string? Tag, string? Property, string Aggregate);
+public sealed record RollupValue(object? Value, string Display, int Count);
+
+public sealed record FieldDef(string Name, string Key, string Type, IReadOnlyList<string>? Options, bool Required, object? Default, string? Description, string? Inherited, RollupDef? Rollup = null);
 
 public sealed record SupertagDto(
     string Id, string Name, string? Parent, string? Color, string? Icon, string Scope, IReadOnlyList<FieldDef> Fields, IReadOnlyList<FieldDef> AllFields,
@@ -228,9 +232,19 @@ public sealed partial class SupertagService(WriteService writes)
             if (string.IsNullOrWhiteSpace(name)) continue;
             var type = f.GetValueOrDefault("type") is { } t && FieldTypes.All.Contains(t) ? t : "text";
             var options = OptionsOf(d.Properties, list.Count);
+            RollupDef? rollup = null;
+            if (type == "rollup")
+            {
+                var agg = f.GetValueOrDefault("rollup_aggregate") is { } a && FieldTypes.RollupAggregates.Contains(a) ? a : "count";
+                rollup = new RollupDef(
+                    string.IsNullOrWhiteSpace(f.GetValueOrDefault("rollup_relation")) ? "backlinks" : f.GetValueOrDefault("rollup_relation"),
+                    string.IsNullOrWhiteSpace(f.GetValueOrDefault("rollup_tag")) ? null : f.GetValueOrDefault("rollup_tag"),
+                    string.IsNullOrWhiteSpace(f.GetValueOrDefault("rollup_property")) ? null : f.GetValueOrDefault("rollup_property"),
+                    agg);
+            }
             list.Add(new FieldDef(name, f.GetValueOrDefault("key") ?? FieldKey(name), type, options,
                 string.Equals(f.GetValueOrDefault("required"), "true", StringComparison.OrdinalIgnoreCase),
-                f.GetValueOrDefault("default"), f.GetValueOrDefault("description"), null));
+                f.GetValueOrDefault("default"), f.GetValueOrDefault("description"), null, rollup));
         }
         return list;
     }
@@ -348,6 +362,16 @@ public sealed partial class SupertagService(WriteService writes)
                 if (Props.Str(f.GetValueOrDefault("required")) is "true" or "True") map["required"] = true;
                 if (Props.Str(f.GetValueOrDefault("description")) is { } desc) map["description"] = desc;
                 if (Props.Str(f.GetValueOrDefault("default")) is { } def) map["default"] = def;
+                if (type == "rollup")
+                {
+                    var rel = Props.Str(f.GetValueOrDefault("rollup_relation"))?.Trim();
+                    map["rollup_relation"] = string.IsNullOrEmpty(rel) ? "backlinks" : rel;
+                    if (Props.Str(f.GetValueOrDefault("rollup_tag"))?.Trim() is { Length: > 0 } rtag) map["rollup_tag"] = NormalizeTag(rtag);
+                    if (Props.Str(f.GetValueOrDefault("rollup_property"))?.Trim() is { Length: > 0 } rprop) map["rollup_property"] = rprop;
+                    var agg = Props.Str(f.GetValueOrDefault("rollup_aggregate"))?.Trim().ToLowerInvariant() ?? "count";
+                    if (!FieldTypes.RollupAggregates.Contains(agg)) throw new QuantosException($"Unknown rollup aggregate '{agg}'.");
+                    map["rollup_aggregate"] = agg;
+                }
                 fields.Add(map);
             }
             props["fields"] = fields;
@@ -444,5 +468,117 @@ public sealed partial class SupertagService(WriteService writes)
             if (r.Status == SaveStatus.Saved) changed++; else if (r.Status != SaveStatus.Unchanged) skipped++;
         }
         return (changed, skipped);
+    }
+
+    /// <summary>
+    /// Computes read-only rollup values for all <c>rollup</c> fields defined on a note's supertags.
+    /// Relations can be <c>backlinks</c> (notes linking to this note) or a <c>node</c>/<c>nodes</c> property key.
+    /// </summary>
+    public Dictionary<string, RollupValue> ComputeRollups(string nodeId)
+    {
+        var summary = Cache.Get(nodeId);
+        if (summary is null) return [];
+        var tags = summary.Type == NodeTypes.Task
+            ? summary.Tags.Append("task").Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+            : summary.Tags.ToList();
+        if (tags.Count == 0) return [];
+
+        var defs = List(summary.Workspace);
+        var rollupFields = new List<FieldDef>();
+        var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var tagName in tags)
+        {
+            var def = defs.FirstOrDefault(t => t.Name.Equals(tagName, StringComparison.OrdinalIgnoreCase));
+            if (def is null) continue;
+            foreach (var f in def.AllFields)
+                if (f.Type == "rollup" && f.Rollup is not null && seenKeys.Add(f.Key))
+                    rollupFields.Add(f);
+        }
+        if (rollupFields.Count == 0) return [];
+
+        IReadOnlyList<NodeSummary>? backlinkNodes = null;
+        var results = new Dictionary<string, RollupValue>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var field in rollupFields)
+        {
+            var r = field.Rollup!;
+            var relation = string.IsNullOrWhiteSpace(r.Relation) ? "backlinks" : r.Relation!.Trim();
+            List<NodeSummary> related;
+            if (relation.Equals("backlinks", StringComparison.OrdinalIgnoreCase))
+            {
+                backlinkNodes ??= Cache.Backlinks(nodeId)
+                    .Select(b => Cache.Get(b.SourceId))
+                    .Where(n => n is not null && !n.Archived)
+                    .Cast<NodeSummary>()
+                    .DistinctBy(n => n.Id)
+                    .ToList();
+                related = [.. backlinkNodes];
+            }
+            else
+            {
+                related = [];
+                foreach (var raw in Props.List(summary.Properties, relation))
+                {
+                    var targetId = Props.LinkId(raw) ?? (Ulid.IsValid(raw) ? raw : null);
+                    if (targetId is null) continue;
+                    var target = Cache.Get(targetId);
+                    if (target is not null && !target.Archived) related.Add(target);
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(r.Tag))
+            {
+                var allowed = WithDescendants(r.Tag!, summary.Workspace);
+                related = related.Where(n => n.Tags.Any(allowed.Contains) || (n.Type == NodeTypes.Task && allowed.Contains("task"))).ToList();
+            }
+
+            results[field.Key] = EvaluateRollup(related, r);
+        }
+
+        return results;
+    }
+
+    private static RollupValue EvaluateRollup(List<NodeSummary> related, RollupDef r)
+    {
+        var count = related.Count;
+        switch (r.Aggregate)
+        {
+            case "completed_percent":
+            {
+                if (count == 0) return new RollupValue(0, "0% (0/0)", 0);
+                var done = related.Count(n =>
+                    string.Equals(Props.Str(n.Properties, r.Property ?? "status"), "done", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(Props.Str(n.Properties, r.Property ?? "status"), "true", StringComparison.OrdinalIgnoreCase));
+                var pct = (int)Math.Round(done * 100.0 / count);
+                return new RollupValue(pct, $"{pct}% ({done}/{count})", count);
+            }
+            case "sum":
+            case "avg":
+            case "min":
+            case "max":
+            {
+                var prop = r.Property ?? "";
+                var nums = new List<double>();
+                foreach (var n in related)
+                {
+                    if (n.Properties.TryGetValue(prop, out var raw) && double.TryParse(Props.Str(raw), NumberStyles.Float, CultureInfo.InvariantCulture, out var d))
+                        nums.Add(d);
+                }
+                if (nums.Count == 0) return new RollupValue(null, "—", count);
+                var val = r.Aggregate switch
+                {
+                    "sum" => nums.Sum(),
+                    "avg" => nums.Average(),
+                    "min" => nums.Min(),
+                    _ => nums.Max()
+                };
+                var display = Math.Abs(val - Math.Round(val)) < 1e-9
+                    ? Math.Round(val).ToString(CultureInfo.InvariantCulture)
+                    : val.ToString("0.##", CultureInfo.InvariantCulture);
+                return new RollupValue(val, display, nums.Count);
+            }
+            default:
+                return new RollupValue(count, count.ToString(CultureInfo.InvariantCulture), count);
+        }
     }
 }

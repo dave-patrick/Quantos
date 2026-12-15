@@ -90,6 +90,7 @@ public static class NodeEndpoints
 
         api.MapGet("/nodes/{id}/backlinks", (VaultHost host, string id) => host.Require().Cache.Backlinks(id));
         api.MapGet("/nodes/{id}/outlinks", (VaultHost host, string id) => host.Require().Cache.OutLinks(id));
+        api.MapGet("/nodes/{id}/rollups", (VaultHost host, string id) => host.Require().Supertags.ComputeRollups(id));
         api.MapGet("/nodes/{id}/history", (VaultHost host, string id) => host.Require().Writes.History.List(id));
 
         api.MapGet("/nodes/{id}/history/{version}", (VaultHost host, string id, string version) =>

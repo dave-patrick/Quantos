@@ -27,6 +27,7 @@ public sealed class McpService(QuantosPaths paths)
     private readonly string _file = Path.Combine(paths.Settings, "mcp.json");
 
     public QuantosPaths Paths { get; } = paths;
+    public McpDiagnostics Diagnostics { get; } = new();
 
     public McpSettings Load()
     {

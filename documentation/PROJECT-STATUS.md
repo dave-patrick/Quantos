@@ -1,5 +1,13 @@
 # Quantos project status and handoff
 
+## High-value upgrades (2026-12-15, build 2026.15.12.64, unreleased)
+
+- **Encrypted backups & mirror folders:** `src/Quantos.Core/Backups/BackupService.cs` (`EncryptBytes`/`DecryptBytes` AES-256-GCM + PBKDF2-HMAC-SHA256, `ExportEncryptedAsync`, `RestoreEncryptedAsync`, `ExtraFolders` mirroring), `src/Quantos.Backend/Api/BackupEndpoints.cs` (`POST /api/backups/{name}/encrypt`, `POST /api/backups/restore-encrypted`, person-only), `frontend/src/components/BackupSettings.svelte`, `tests/Quantos.Tests/EncryptedBackupTests.cs`.
+- **MCP concurrency, batching & diagnostics:** `src/Quantos.Core/Agents/McpDiagnostics.cs`, `McpTools.cs`, `VaultToolRunner.cs`, `src/Quantos.Cli/Mcp.cs`, `src/Quantos.Backend/Api/VaultEndpoints.cs` (`GET/DELETE /api/mcp/diagnostics`, person-only), `frontend/src/components/McpSettings.svelte`, `tests/Quantos.Tests/McpDiagnosticsAndConcurrencyTests.cs`.
+- **Supertag rollups & reusable fields:** `src/Quantos.Core/Structure/SupertagService.cs` (`rollup` field type + `ComputeRollups`), `src/Quantos.Backend/Api/NodeEndpoints.cs` (`GET /api/nodes/{id}/rollups`), `frontend/src/lib/supertags.svelte.ts`, `frontend/src/lib/fields.ts`, `frontend/src/components/views/SupertagsView.svelte`, `frontend/src/components/Properties.svelte`, `tests/Quantos.Tests/SupertagRollupTests.cs`.
+- **Whiteboard upgrades:** `frontend/src/lib/canvas.ts` (`renderCanvasToSvg`, `compact` link cards), `frontend/src/components/Whiteboard.svelte` (PNG/WebP export with grid/transparency options, Copy/Paste style `Alt+C`/`Alt+V`, compact link toggle).
+- **Sync status pill & stacked tabs:** `frontend/src/components/StatusBar.svelte` (shared-vault sync status pill), `frontend/src/lib/layout.svelte.ts`, `frontend/src/components/Pane.svelte`, `frontend/src/lib/commands.svelte.ts`.
+
 ## Version 0.3.6 (2026-12-11, build 2026.11.12.63)
 
 - **Core & Backend (`src/Quantos.Core/Agents/McpService.cs`, `src/Quantos.Backend/Api/VaultEndpoints.cs`, `src/Quantos.Backend/Program.cs`):** Added `KeepRunning` (default `true`) and `StartOnSignIn` (default `false`) to `McpSettings`, Windows `HKCU\...\Run` management for `Quantos.exe --background`, person-only partial-update `PUT /api/mcp/settings`, and a `FileStream` startup lock (`backend.start.lock`) to prevent concurrent backend startup races.

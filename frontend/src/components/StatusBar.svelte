@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
+  import { api } from '../lib/api';
+  import { onChange } from '../lib/events';
   import { app } from '../lib/state.svelte';
   import { layout } from '../lib/layout.svelte';
   import { docs } from '../lib/docs.svelte';
@@ -8,6 +11,26 @@
   import { focus, clock } from '../lib/focus.svelte';
   import { updates } from '../lib/updates.svelte';
   import Icon from './Icon.svelte';
+
+  interface SyncStatusSummary {
+    url: string | null;
+    busy: boolean;
+    lastSynced: string | null;
+    error: string | null;
+    conflicts: { id: string }[];
+  }
+
+  let syncStatus = $state<SyncStatusSummary | null>(null);
+  async function loadSync() {
+    try { syncStatus = await api.get<SyncStatusSummary>('sync/'); }
+    catch { /* ignore when backend is restarting */ }
+  }
+  onMount(() => {
+    void loadSync();
+    const timer = setInterval(() => { if (app.connected) void loadSync(); }, 15000);
+    const unsub = onChange(() => { if (syncStatus?.url) void loadSync(); });
+    return () => { clearInterval(timer); unsub(); };
+  });
 
   const activeDoc = $derived(layout.activeTab?.nodeId ? docs.peek(layout.activeTab.nodeId) : undefined);
   const vaultName = $derived(app.status?.vault?.split(/[\\/]/).filter(Boolean).slice(-2).join('\\') ?? '');
@@ -23,6 +46,17 @@
     <span class="item" class:warn={activeDoc.status === 'conflict' || activeDoc.status === 'error'}>
       {#if activeDoc.status === 'saving'}Saving…{:else if activeDoc.status === 'dirty'}Unsaved changes{:else if activeDoc.status === 'conflict'}Conflict: choose a version{:else if activeDoc.status === 'error'}Save failed{:else if activeDoc.status === 'saved'}All changes saved{:else if activeDoc.status === 'readonly'}Read-only{:else if activeDoc.status === 'missing'}Note not found{:else if activeDoc.status === 'trashed'}In the trash{/if}
     </span>
+  {/if}
+  {#if syncStatus?.url}
+    {@const conflicts = syncStatus.conflicts?.length ?? 0}
+    <button class="item link sync-pill" class:warn={conflicts > 0 || !!syncStatus.error}
+      title={syncStatus.error ? syncStatus.error : syncStatus.lastSynced ? `Shared vault synced ${new Date(syncStatus.lastSynced).toLocaleString()}` : 'Shared vault connected'}
+      onclick={() => layout.open({ kind: 'settings', title: 'Settings', arg: 'sync' }, 'current')}>
+      {#if conflicts > 0}Sync: {conflicts} conflict{conflicts === 1 ? '' : 's'}
+      {:else if syncStatus.error}Sync error
+      {:else if syncStatus.busy}Syncing…
+      {:else}Synced{/if}
+    </button>
   {/if}
   {#if activeDoc?.node?.locked}<span class="item"><Icon name="lock" size={12} /> Locked</span>{/if}
   <span class="spacer"></span>

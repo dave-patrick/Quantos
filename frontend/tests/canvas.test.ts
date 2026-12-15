@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bounds, contained, edgePath, facing, parseCanvas, serializeCanvas } from '../src/lib/canvas';
+import { bounds, contained, edgePath, facing, parseCanvas, renderCanvasToSvg, serializeCanvas } from '../src/lib/canvas';
 
 describe('canvas', () => {
   it('reads and writes the JSON Canvas block, keeping text around it', () => {
@@ -25,5 +25,23 @@ describe('canvas', () => {
     expect(edgePath({ x: 100, y: 25 }, 'right', { x: 300, y: 35 }, 'left')).toMatch(/^M100,25 C/);
     expect(bounds([a, b])).toEqual({ x: 0, y: 0, width: 400, height: 60 });
     expect(contained({ x: -10, y: -10, width: 500, height: 100 }, a)).toBe(true);
+  });
+
+  it('renders a cropped SVG with optional grid and transparent background', () => {
+    expect(renderCanvasToSvg({ nodes: [], edges: [] })).toBeNull();
+    const res = renderCanvasToSvg({
+      nodes: [
+        { id: 'g', type: 'group', x: 0, y: 0, width: 400, height: 220, label: 'Sprint' },
+        { id: 'a', type: 'text', x: 20, y: 30, width: 160, height: 80, text: 'Hello & <world>' },
+        { id: 'l', type: 'link', x: 210, y: 40, width: 150, height: 42, url: 'https://example.com', compact: true }
+      ],
+      edges: [{ id: 'e1', fromNode: 'a', toNode: 'l', label: 'ref' }]
+    }, { transparent: true, grid: true });
+    expect(res).not.toBeNull();
+    expect(res!.svg).toContain('Sprint');
+    expect(res!.svg).toContain('Hello &amp; &lt;world&gt;');
+    expect(res!.svg).toContain('example.com');
+    expect(res!.svg).toContain('url(#grid)');
+    expect(res!.svg).not.toContain('fill="#202123"');
   });
 });

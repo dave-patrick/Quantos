@@ -1,5 +1,14 @@
 # Handover: working on Quantos with its owner
 
+## High-value upgrades (2026-12-15, build 2026.15.12.64)
+
+Implemented five upgrades inspired by a review of Anvil Space (unreleased; staged locally into the owner's test copy):
+- **Encrypted off-machine backups & mirror folders (`BackupService.cs`, `BackupEndpoints.cs`, `BackupSettings.svelte`):** Added AES-256-GCM + PBKDF2-HMAC-SHA256 `.qbak` backup encryption/decryption, optional BYO presigned HTTPS PUT/GET URL upload & restore (Cloudflare R2 / S3 compatible, person-only), and multi-destination `ExtraFolders` backup mirroring with per-folder retention pruning.
+- **MCP optimistic concurrency, batched edits & diagnostics (`McpTools.cs`, `VaultToolRunner.cs`, `McpDiagnostics.cs`, `Mcp.cs`, `VaultEndpoints.cs`, `McpSettings.svelte`):** Added `include_meta` on `read_note` (returning `hash`), `update_note` and `expected_hash` conflict guards on `update_note`/`append_to_note`, `batch_edit` (up to 60 write operations), and an in-memory `McpDiagnostics` ring buffer surfaced via person-only `/api/mcp/diagnostics` in *Settings › MCP*.
+- **Supertag rollups & reusable fields (`SupertagService.cs`, `NodeEndpoints.cs`, `SupertagsView.svelte`, `Properties.svelte`, `supertags.svelte.ts`, `fields.ts`):** Added computed `rollup` field type (`count`, `completed_percent`, `sum`, `avg`, `min`, `max` over `backlinks` or a `node`/`nodes` relation property, with optional tag filter), `GET /api/nodes/{id}/rollups`, read-only rollup pills in `Properties.svelte`, and a **Reuse field from another supertag…** picker in *Supertags*.
+- **Whiteboard upgrades (`canvas.ts`, `Whiteboard.svelte`):** Added cropped PNG/WebP export (with optional transparent background and dot grid via `renderCanvasToSvg`), Copy/Paste card style (`Alt+C` / `Alt+V`), and compact button-mark toggle for link cards.
+- **Sync status pill & stacked tabs (`StatusBar.svelte`, `layout.svelte.ts`, `Pane.svelte`, `commands.svelte.ts`):** Added a clickable shared-vault sync status pill in the status bar (showing Synced/Syncing/error/conflict count) and optional project tab stacks (*Stack current tab…*, *Remove tab from stack*, *Next tab in stack*, plus a compact numbered stack badge beside the pane close button when stacked).
+
 ## Version 0.3.6 (2026-12-11, build 2026.11.12.63)
 
 Made the local MCP server (both stdio `quantos-cli mcp` and Streamable HTTP `http://127.0.0.1:<port>/mcp`) keep working when the main Quantos app is closed:

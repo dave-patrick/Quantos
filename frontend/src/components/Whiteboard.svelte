@@ -7,7 +7,7 @@
   import { openNode, openByTitle } from '../lib/links.svelte';
   import { renderMarkdown } from '../lib/render';
   import type { NodeDto } from '../lib/types';
-  import { COLORS, anchor, bounds, contained, edgePath, facing, newId, parseCanvas, serializeCanvas, type Canvas, type CanvasEdge, type CanvasNode, type Side } from '../lib/canvas';
+  import { COLORS, anchor, bounds, contained, edgePath, facing, newId, parseCanvas, renderCanvasToSvg, serializeCanvas, type Canvas, type CanvasEdge, type CanvasNode, type Side } from '../lib/canvas';
   import Icon from './Icon.svelte';
 
   /** Whiteboard (Release 1.2): cards and arrows on an endless board, saved as JSON Canvas in the note. */
@@ -27,6 +27,10 @@
   let linking = $state<{ from: string; side: Side; x: number; y: number } | null>(null);
   let box = $state<{ x: number; y: number; w: number; h: number } | null>(null);
   let notes = $state<Record<string, { title: string; html: string } | null>>({});
+  let copiedStyle = $state<{ color?: string; width: number; height: number } | null>(null);
+  let showExport = $state(false);
+  let exportTransparent = $state(false);
+  let exportGrid = $state(true);
   const undo: string[] = [], redo: string[] = [];
 
   const readOnly = $derived(!!doc.node?.locked || !!doc.node?.readOnly || prefs.reading);
@@ -158,6 +162,82 @@
     selected = new Set(copies.map((c) => c.id));
     commit();
   }
+  function copyStyle() {
+    if (selected.size !== 1) return;
+    const n = byId.get([...selected][0]);
+    if (!n) return;
+    copiedStyle = { color: n.color, width: n.width, height: n.height };
+    app.toast('Card style copied.', 'ok');
+  }
+  function pasteStyle() {
+    if (readOnly || !copiedStyle || !selected.size) return;
+    for (const n of canvas.nodes) {
+      if (!selected.has(n.id)) continue;
+      n.color = copiedStyle.color;
+      if (n.type !== 'group') { n.width = copiedStyle.width; n.height = copiedStyle.height; }
+    }
+    commit();
+  }
+  function toggleCompactLink() {
+    if (readOnly || !selected.size) return;
+    let changed = false;
+    for (const n of canvas.nodes) {
+      if (!selected.has(n.id) || n.type !== 'link') continue;
+      n.compact = !n.compact;
+      n.height = n.compact ? 42 : 80;
+      changed = true;
+    }
+    if (changed) commit();
+  }
+  const hasSelectedLink = $derived(canvas.nodes.some((n) => selected.has(n.id) && n.type === 'link'));
+
+  async function exportImage(format: 'png' | 'webp') {
+    const cs = board ? getComputedStyle(board) : null;
+    const titles: Record<string, string> = {};
+    for (const [id, info] of Object.entries(notes)) if (info?.title) titles[id] = info.title;
+    const rendered = renderCanvasToSvg(canvas, {
+      transparent: exportTransparent,
+      grid: exportGrid,
+      background: cs?.getPropertyValue('--bg').trim() || '#202123',
+      cardBackground: cs?.getPropertyValue('--bg-raised').trim() || '#2a2b2d',
+      borderColor: cs?.getPropertyValue('--line-strong').trim() || '#4a4c52',
+      textColor: cs?.getPropertyValue('--text').trim() || '#e8eaed',
+      mutedColor: cs?.getPropertyValue('--text-muted').trim() || '#9aa0a6',
+      titles
+    });
+    if (!rendered) { app.toast('Add at least one card before exporting.', 'warn'); return; }
+    const svgBlob = new Blob([rendered.svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(svgBlob);
+    try {
+      const img = new Image();
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error('Could not render whiteboard image.'));
+        img.src = url;
+      });
+      const scale = 2;
+      const c = document.createElement('canvas');
+      c.width = rendered.width * scale;
+      c.height = rendered.height * scale;
+      const ctx = c.getContext('2d');
+      if (!ctx) throw new Error('Canvas 2D context unavailable.');
+      ctx.scale(scale, scale);
+      ctx.drawImage(img, 0, 0);
+      const mime = format === 'webp' ? 'image/webp' : 'image/png';
+      const blob = await new Promise<Blob | null>((resolve) => c.toBlob(resolve, mime, 0.94));
+      if (!blob) throw new Error('Image export failed.');
+      const dlUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const slug = (doc.node?.title || 'whiteboard').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'whiteboard';
+      a.href = dlUrl;
+      a.download = `${slug}.${format}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(dlUrl), 5000);
+      showExport = false;
+      app.toast(`Exported ${slug}.${format}`, 'ok');
+    } catch (e) { app.error(e); }
+    finally { URL.revokeObjectURL(url); }
+  }
 
   // ---- pointer gestures ------------------------------------------------------------------------
   function downBoard(e: PointerEvent) {
@@ -270,6 +350,8 @@
     else if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); doRedo(); }
     else if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); selected = new Set(canvas.nodes.map((n) => n.id)); }
     else if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicate(); }
+    else if (e.altKey && e.key.toLowerCase() === 'c') { e.preventDefault(); copyStyle(); }
+    else if (e.altKey && e.key.toLowerCase() === 'v') { e.preventDefault(); pasteStyle(); }
     else if (mod && e.key === '0') { e.preventDefault(); fit(); }
     else if (e.key === '+' || e.key === '=') zoomBy(1.2);
     else if (e.key === '-') zoomBy(1 / 1.2);
@@ -310,12 +392,28 @@
           <button class="sw none" aria-label="No colour" onclick={() => setColor(undefined)}></button>
           {#each Object.entries(COLORS) as [k, c] (k)}<button class="sw" aria-label={`Colour ${k}`} style={`background:${c}`} onclick={() => setColor(k)}></button>{/each}
         </span>
+        {#if selected.size === 1}<button class="btn ghost" title="Copy card colour and size (Alt+C)" onclick={copyStyle}>Copy style</button>{/if}
+        {#if copiedStyle && selected.size}<button class="btn ghost" title="Apply copied colour and size (Alt+V)" onclick={pasteStyle}>Paste style</button>{/if}
+        {#if hasSelectedLink}<button class="btn ghost" title="Toggle compact button-mark style" onclick={toggleCompactLink}>Compact link</button>{/if}
         <button class="icon-btn" title="Delete (Del)" aria-label="Delete selection" onclick={remove}><Icon name="trash" size={15} /></button>
       {/if}
     {:else}
       <span class="faint ro"><Icon name="lock" size={13} /> Read-only</span>
     {/if}
     <span class="grow"></span>
+    <div class="export-wrap">
+      <button class="btn ghost" onclick={() => (showExport = !showExport)} title="Export whiteboard as PNG or WebP">Export</button>
+      {#if showExport}
+        <div class="export-pop" role="dialog" aria-label="Export whiteboard image">
+          <label class="ex-check"><input type="checkbox" bind:checked={exportTransparent} /> Transparent background</label>
+          <label class="ex-check"><input type="checkbox" bind:checked={exportGrid} /> Include dot grid</label>
+          <div class="ex-btns">
+            <button class="btn primary" onclick={() => exportImage('png')}>PNG</button>
+            <button class="btn" onclick={() => exportImage('webp')}>WebP</button>
+          </div>
+        </div>
+      {/if}
+    </div>
     <button class="icon-btn" aria-label="Zoom out" onclick={() => zoomBy(1 / 1.2)}>−</button>
     <span class="zoom mono">{Math.round(view.zoom * 100)}%</span>
     <button class="icon-btn" aria-label="Zoom in" onclick={() => zoomBy(1.2)}>+</button>
@@ -350,7 +448,7 @@
       {/each}
 
       {#each ordered as n (n.id)}
-        <div class="card {n.type}" class:on={selected.has(n.id)} data-card={n.id} role="group" tabindex="0"
+        <div class="card {n.type}" class:compact={n.type === 'link' && !!n.compact} class:on={selected.has(n.id)} data-card={n.id} role="group" tabindex="0"
           aria-label={n.type === 'text' ? (n.text?.slice(0, 80) || 'Empty card') : n.type === 'file' ? `Note: ${notes[n.node ?? '']?.title ?? n.file}` : n.type === 'link' ? `Link: ${n.url}` : `Group: ${n.label ?? ''}`}
           style={`left:${n.x}px;top:${n.y}px;width:${n.width}px;height:${n.height}px;${color(n.color) ? `--c:${color(n.color)}` : ''}`}
           onpointerdown={(e) => downCard(e, n)} ondblclick={(e) => { e.stopPropagation(); open(n, e); }} onfocus={() => { if (!selected.has(n.id)) selected = new Set([n.id]); }}>
@@ -369,7 +467,7 @@
             <div class="md rendered">{#if note}{@html note.html}{:else}<span class="faint">Loading…</span>{/if}</div>
           {:else}
             <div class="ftitle"><Icon name="link" size={13} /> {host(n.url ?? '')}</div>
-            <div class="url faint">{n.url}</div>
+            {#if !n.compact}<div class="url faint">{n.url}</div>{/if}
           {/if}
           {#if !readOnly && selected.has(n.id) && selected.size === 1}
             {#each sides as s (s)}<span class="handle {s}" role="presentation" title="Drag to connect" onpointerdown={(e) => downLink(e, n, s)}></span>{/each}
@@ -413,6 +511,13 @@
   .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .card.group { background: color-mix(in srgb, var(--c, var(--text-faint)) 7%, transparent); border-style: dashed; box-shadow: none; }
   .card.text { background: color-mix(in srgb, var(--c, transparent) 12%, var(--bg-raised)); }
+  .card.link.compact { border-radius: 999px; justify-content: center; }
+  .card.link.compact .ftitle { padding: 0 14px; }
+  .export-wrap { position: relative; }
+  .export-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; width: 210px; padding: 10px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--bg-panel); box-shadow: 0 8px 24px rgb(0 0 0 / .35); display: grid; gap: 8px; }
+  .ex-check { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--text-soft); }
+  .ex-btns { display: flex; gap: 6px; }
+  .ex-btns .btn { flex: 1; }
   .glabel { position: absolute; top: -26px; left: 0; font: 700 var(--fs-md) var(--font-display); color: var(--c, var(--text-soft)); background: none; border: 0; padding: 0; }
   input.glabel { border-bottom: 1px solid var(--accent); color: var(--text); outline: none; }
   .md { padding: 10px 12px; overflow: hidden; font-size: var(--fs-md); line-height: 1.5; flex: 1; min-height: 0; }

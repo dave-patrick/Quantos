@@ -109,7 +109,7 @@ Tasks are nodes with `type: task` stored in `workspaces/<ws>/tasks/`.
 | `source` | id of the note the task was created from |
 | `time_block` | `{start: datetime, end: datetime}` for the timeline |
 | *(tracker keys)* | On daily notes: habit (`true`) and metric (number) values, one property per tracker listed under `trackers` in `settings.json` (Release 1.1). An unticked habit is simply absent. |
-| *(whiteboards)* | A note with `type: canvas` whose body holds one ` ```canvas ` block in JSON Canvas 1.0 (jsoncanvas.org); note cards add `node` (the note's id) next to `file` (its path). Release 1.2. |
+| *(whiteboards)* | A note with `type: canvas` whose body holds one ` ```canvas ` block in JSON Canvas 1.0 (jsoncanvas.org); note cards add `node` (the note's id) next to `file` (its path), and link cards may carry `compact: true` for pill/button-mark rendering. Release 1.2. |
 | `location`, `place` | Release 1.2 map: `location` is `"lat, lng"` in decimal degrees (also read: `coordinates: [lat, lng]`, `geo: {lat, lng}`, separate `lat` and `lng`/`lon`); `place` is an optional name. |
 | `sprint` | Task: link to the sprint note it belongs to (Release 1.1). Sprint notes (`type: sprint`) have `start`, `end`, optional `sprint_goal` and `capacity` (minutes). |
 | `goal`, `parent`, `target` | Release 1.1 goals: a project's `goal` links a goal note (`type: goal`); a goal's `parent` links a broader goal; `target` is a goal's date. |
@@ -275,3 +275,8 @@ Task priority is Critical, High, Medium, or Low (stored as 1–4 in that order).
 ### Tag scope preference
 
 `settings.json.defaultTagScope` is `workspace` (default when absent) or `shared`. Managed tag creation resolves this to the note/current normal workspace or the shared scope. Per-definition scope remains the existing physical `supertags/` versus `workspaces/<name>/supertags/` location and workspace frontmatter. No new note property format is introduced. Plain imported/inline tags do not automatically materialize schemas. Linked sources keep shared definitions.
+
+### Supertag rollup fields and encrypted backups
+
+- **Rollup fields:** A supertag field entry with `type: rollup` is computed on read (`GET /api/nodes/{id}/rollups`) and never written into note frontmatter. Its YAML definition stores `rollup_relation` (`backlinks` or a `node`/`nodes` property key), optional `rollup_tag` (supertag filter), optional `rollup_property` (target numeric/status property), and `rollup_aggregate` (`count`, `completed_percent`, `sum`, `avg`, `min`, or `max`).
+- **Encrypted backups (`.qbak`):** Client-side AES-256-GCM envelope around a standard Quantos backup ZIP (`QBAK0001` 8-byte magic, 4-byte LE PBKDF2-HMAC-SHA256 iteration count, 32-byte salt, 12-byte nonce, 16-byte tag, ciphertext). Backup mirror folders are stored per computer in `client-data/settings/backup.json` under `extraFolders`.

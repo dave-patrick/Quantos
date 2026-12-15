@@ -16,6 +16,7 @@ function realDate(text: string) {
  * forms refuse to create until every problem is fixed; the properties panel only shows them.
  */
 export function fieldProblem(field: FieldDef, value: unknown): string | null {
+  if (field.type === 'rollup') return null;
   if (isEmpty(value)) return field.required ? 'Required' : null;
   const values = Array.isArray(value) ? value.map(String) : [String(value)];
   const text = values[0].trim();
