@@ -4,6 +4,7 @@
   import { app } from '../../lib/state.svelte';
   import { ago } from '../../lib/today.svelte';
   import { openNode, openByTitle, whereFrom } from '../../lib/links.svelte';
+  import { layout } from '../../lib/layout.svelte';
   import { onChange } from '../../lib/events';
   import { renderMarkdown } from '../../lib/render';
   import type { NodeDto, NodeSummary, TreeFolder } from '../../lib/types';
@@ -36,6 +37,8 @@
   let everywhere = $state(false);
   let current = $state<string | null>(null);
   let preview = $state<NodeDto | null>(null);
+  const isSplit = $derived((layout.panes?.length ?? 1) > 1);
+  const showPreview = $derived(prefs.notesPreview && !isSplit);
   let picked = $state<Set<string>>(new Set());
   let noteMenu = $state<{ x: number; y: number; id: string } | null>(null);
   let divider = $state<number | null>(null); // index of divider being dragged
@@ -202,8 +205,18 @@
 
   async function select(id: string) {
     current = id;
+    if (!showPreview) { preview = null; return; }
     preview = null;
     try { const n = await api.get<NodeDto>(`nodes/${id}`); if (current === id) preview = n; } catch (e) { app.error(e); }
+  }
+
+  function clickNote(e: MouseEvent, n: NodeSummary) {
+    current = n.id;
+    if (isSplit || !showPreview) {
+      void openNode(n.id, whereFrom(e), n.title);
+      return;
+    }
+    void select(n.id);
   }
 
   function keys(e: KeyboardEvent) {
@@ -264,7 +277,7 @@
       oncontextmenu={(e) => openNoteMenu(e, n.id)}>
       <input type="checkbox" aria-label={`Select ${n.title}`} checked={picked.has(n.id)} onchange={() => togglePick(n.id)} />
       <button class="lname" draggable="true" ondragstart={(e) => { dragging = n.id; e.dataTransfer?.setData('text/plain', n.title); }} ondragend={() => { dragging = null; dropFolder = null; }}
-        onclick={() => select(n.id)} ondblclick={(e) => openNode(n.id, whereFrom(e), n.title)}>
+        onclick={(e) => clickNote(e, n)} ondblclick={(e) => openNode(n.id, whereFrom(e), n.title)}>
         <Icon name={icons[n.type] ?? 'file-text'} size={13} /> <span>{n.title || 'Untitled'}</span> <span class="faint when">{ago(n.modified)}</span>
       </button>
     </li>
@@ -283,7 +296,7 @@
     <label class="check"><input type="checkbox" bind:checked={everywhere} /> All workspaces</label>
   </div>
 
-  <div class="panes" class:stacked class:no-preview={!prefs.notesPreview} bind:this={panesElement} style={`--left-w:${leftWidth * 100}%;--upper-h:${upperHeight * 100}%`}>
+  <div class="panes" class:stacked class:no-preview={!showPreview} bind:this={panesElement} style={`--left-w:${leftWidth * 100}%;--upper-h:${upperHeight * 100}%`}>
     <section class="left">
       <div class="bar">
         <label class="check"><input type="checkbox" aria-label="Select all shown" checked={allPicked} onchange={pickAll} /> {shown.length} {shown.length === 1 ? 'note' : 'notes'}</label>
@@ -291,7 +304,7 @@
           <button role="radio" aria-checked={!prefs.notesTree} class:on={!prefs.notesTree} onclick={() => (prefs.notesTree = false)}>List</button>
           <button role="radio" aria-checked={prefs.notesTree} class:on={prefs.notesTree} onclick={() => (prefs.notesTree = true)}>Tree</button>
         </span>
-        <button class="btn ghost preview-toggle" aria-pressed={prefs.notesPreview} title={prefs.notesPreview ? 'Hide note preview' : 'Show note preview'} onclick={() => (prefs.notesPreview = !prefs.notesPreview)}><Icon name="eye" size={14} /> Preview</button>
+        {#if !isSplit}<button class="btn ghost preview-toggle" aria-pressed={prefs.notesPreview} title={prefs.notesPreview ? 'Hide note preview' : 'Show note preview'} onclick={() => (prefs.notesPreview = !prefs.notesPreview)}><Icon name="eye" size={14} /> Preview</button>{/if}
         {#if picked.size}
           <span class="sel">{picked.size} selected</span>
           <button class="btn ghost" onclick={() => bulk('tag')}><Icon name="hash" size={13} /> Tag</button>
@@ -310,7 +323,7 @@
           <li class="row" class:on={current === n.id} class:arch={n.archived} data-id={n.id}
             oncontextmenu={(e) => openNoteMenu(e, n.id)}>
             <input type="checkbox" aria-label={`Select ${n.title}`} checked={picked.has(n.id)} onchange={() => togglePick(n.id)} />
-            <button class="pick" aria-current={current === n.id ? 'true' : undefined} onclick={() => select(n.id)} ondblclick={(e) => openNode(n.id, whereFrom(e), n.title)}>
+            <button class="pick" aria-current={current === n.id ? 'true' : undefined} onclick={(e) => clickNote(e, n)} ondblclick={(e) => openNode(n.id, whereFrom(e), n.title)}>
             <Icon name={icons[n.type] ?? 'file-text'} size={14} />
             <span class="txt">
               <span class="t">{n.title || 'Untitled'}</span>
@@ -331,7 +344,7 @@
       </ul>
       {/if}
     </section>
-    {#if prefs.notesPreview}
+    {#if showPreview}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div class="divider" class:dragging={divider === 0} onpointerdown={startDivider} onkeydown={resizeByKey} role="separator" aria-orientation={stacked ? 'horizontal' : 'vertical'} aria-label="Resize note list and preview" aria-valuemin="15" aria-valuemax="85" aria-valuenow={Math.round((stacked ? upperHeight : leftWidth) * 100)} tabindex="0"></div>

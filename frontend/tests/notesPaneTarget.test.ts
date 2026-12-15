@@ -29,5 +29,12 @@ describe('opening a note while Notes browser is in a split pane', () => {
     expect(layout.panes[0].active).toBe('notes::');
     expect(layout.panes[1].active).toBe('node:01JQEXAMP0E000000000000030:');
     expect(layout.activePane).toBe(1);
+
+    // Clicking another note in pane 0 replaces the unpinned note in pane 1 rather than piling up tabs.
+    layout.activePane = 0;
+    await openNode('01JQEXAMP0E000000000000031', 'current', 'Index');
+    expect(layout.panes[0].active).toBe('notes::');
+    expect(layout.panes[1].active).toBe('node:01JQEXAMP0E000000000000031:');
+    expect(layout.panes[1].tabs).toHaveLength(1);
   });
 });

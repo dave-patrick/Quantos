@@ -70,8 +70,8 @@ class Layout {
     const tab: Tab = { ...spec, key, title: spec.title ?? titles[spec.kind], pinned: false, scroll: 0, lastActive: Date.now() };
     const current = pane.tabs.find((t) => t.key === pane.active);
 
-    if (where === 'current' && current && !current.pinned) {
-      // Navigate within the current tab, keeping back/forward history.
+    if ((where === 'current' || where === 'other') && current && !current.pinned) {
+      // Navigate within the target pane's active tab, keeping back/forward history.
       await flushTab(current);
       pane.back = [...pane.back.slice(-49), specOf(current)];
       pane.forward = [];
