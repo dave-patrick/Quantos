@@ -25,7 +25,8 @@ export async function openNode(id: string, where: Where = 'current', title?: str
     }
     if (taskPopup.id && !await closeTaskPopup()) return;
   }
-  return layout.open({ kind: 'node', nodeId: id, title: title ?? summary?.title ?? 'Note' }, where);
+  const target: Where = where === 'current' && (layout.panes?.length ?? 0) > 1 && layout.activeTab?.kind === 'notes' ? 'other' : where;
+  return layout.open({ kind: 'node', nodeId: id, title: title ?? summary?.title ?? 'Note' }, target);
 }
 
 /** Resolves a typed title. Duplicates never get picked silently: the user chooses. */
