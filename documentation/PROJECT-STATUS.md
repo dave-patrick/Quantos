@@ -15,6 +15,10 @@
 - **CLI (`src/Quantos.Cli/Program.cs`):** Automatically starts `Quantos.Backend.exe` headlessly when no backend is running (`--no-autostart` opts out).
 - **Frontend, Staging & Tests (`frontend/src/components/McpSettings.svelte`, `tools/dev/stage.ps1`, `tests/Quantos.Tests/McpBackgroundTests.cs`, `documentation/CONNECTING-AI.md`):** Added *Background server* toggles in *Settings › MCP*, stopped staged `Quantos.Backend.exe` in `stage.ps1`, and added backend/settings unit tests.
 
+## Website polish (2026-12-15)
+
+`site/` only. The hero app icon now sits in front of the demo window's top-right corner instead of half hidden behind it, and uses the `float` animation that was defined but never applied (off under reduced motion). Less empty space above the hero and between "Everything connects" and the first feature row. Under 760px the header keeps Features, Devices, What's new, Help and GitHub as a second row instead of hiding them, and the hero buttons go full width. The phone screenshot has its size set, and the CSS/JS cache key moved to `2026-12-15`. The 0.3.6 site edits from the release were never published: the Pages run on 2026-12-12 was cancelled when the `h66` runner shut down, so merging any `site/**` change republishes both. Not rendered in a browser before merge (no headless browser in the session that made it); check the live page after publishing.
+
 ## Website rebuilt (2026-12-09)
 
 Second pass the same day: header uses the real wordmark (inline SVG, coloured Q), features cover the whole user guide (writing, planning, views, AI and MCP, files, appearance) with real screenshots in `site/assets/shots/` taken with the dev harness on an invented demo vault (projects Quarterly planning, Website relaunch, Garden redesign; people Maya Chen, Sam Ortiz, Priya Nair, Leo Park), plus authored illustrations. Android download links straight to the 0.3.5 APK.
