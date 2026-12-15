@@ -15,6 +15,7 @@ public sealed record StatusBody(string Status);
 public sealed record TaskUpdateBody(Dictionary<string, JsonElement>? Set, List<string>? Remove);
 public sealed record SnoozeBody(int Minutes);
 public sealed record RolloverBody(string Workspace, string? Today);
+public sealed record InlineCheckboxToggleBody(string NodeId, int Line, bool Done, string? TaskId = null);
 
 public static class TaskEndpoints
 {
@@ -24,6 +25,12 @@ public static class TaskEndpoints
 
         api.MapGet("", (VaultHost host, string? workspace, string? include) =>
             host.Require().Tasks.List(workspace, includeClosed: include is "all" or null, includeArchived: include == "all"));
+
+        api.MapGet("/inline", (VaultHost host, string? workspace, string? include) =>
+            host.Require().Tasks.ListInlineCheckboxes(workspace, includeDone: include == "all"));
+
+        api.MapPost("/inline/toggle", (VaultHost host, HttpContext ctx, InlineCheckboxToggleBody b) =>
+            host.Require().Tasks.ToggleInlineCheckbox(b.NodeId, b.Line, b.Done, ctx.Actor(), b.TaskId));
 
         api.MapPost("", (VaultHost host, HttpContext ctx, TaskCreateBody b) => NodeDto.From(host.Require().Tasks.Create(new CreateTaskRequest
         {

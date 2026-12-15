@@ -1,5 +1,11 @@
 # Quantos project status and handoff
 
+## Inline tasks & searchable documents (2026-12-15, build 2026.15.12.67, unreleased)
+
+- **Inline checkboxes across notes:** `Links.PlainCheckboxes`, `CacheIndex.cs` (schema v14, `note_checkboxes`), `TaskService.ListInlineCheckboxes` / `ToggleInlineCheckbox`, `TaskEndpoints.cs` (`GET /api/tasks/inline`, `POST /api/tasks/inline/toggle`), `TasksView.svelte` (**In notes** mode), `tests/Quantos.Tests/InlineTasksAndDocumentSearchTests.cs`.
+- **Searchable PDFs & text documents (no AI):** `src/Quantos.Core/Storage/DocumentTextExtractor.cs` (`PdfPig 0.1.16` + plain text/HTML), `CacheIndex.cs` (`doc_files` + `doc_search` FTS5 merged into `Search`), `Reconciler.cs` (`IndexDocuments`), `VaultEndpoints.cs` (live indexing on upload/trash), `SearchView.svelte` (document badges & PDF viewer routing).
+- **Split-pane Notes:** `NotesView.svelte`, `links.svelte.ts`, `layout.svelte.ts`, `frontend/tests/notesPaneTarget.test.ts` (hides preview in split view, single-click opens directly in right pane).
+
 ## High-value upgrades (2026-12-15, build 2026.15.12.64, unreleased)
 
 - **Encrypted backups & mirror folders:** `src/Quantos.Core/Backups/BackupService.cs` (`EncryptBytes`/`DecryptBytes` AES-256-GCM + PBKDF2-HMAC-SHA256, `ExportEncryptedAsync`, `RestoreEncryptedAsync`, `ExtraFolders` mirroring), `src/Quantos.Backend/Api/BackupEndpoints.cs` (`POST /api/backups/{name}/encrypt`, `POST /api/backups/restore-encrypted`, person-only), `frontend/src/components/BackupSettings.svelte`, `tests/Quantos.Tests/EncryptedBackupTests.cs`.

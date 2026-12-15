@@ -1,5 +1,12 @@
 # Handover: working on Quantos with its owner
 
+## Inline tasks across notes & searchable non-Markdown documents (2026-12-15, build 2026.15.12.67)
+
+Implemented two local-only (no AI) upgrades inspired by Situate, plus the split-pane Notes workflow fix (`66dbd4f`):
+- **Inline tasks in notes (`Links.PlainCheckboxes`, `CacheIndex.cs` v14, `TaskService.cs`, `TaskEndpoints.cs`, `TasksView.svelte`):** Plain Markdown checkboxes (`- [ ]` / `- [x]`, skipping fenced code blocks and bound `<!--task:ID-->` lines) are indexed in `note_checkboxes`, served via `GET /api/tasks/inline` and toggled in place through `WriteService` via `POST /api/tasks/inline/toggle`. **Tasks** now has an **In notes** view grouped by source note so checkboxes stay inside their notes while being visible and tickable together.
+- **Searchable non-Markdown documents (`DocumentTextExtractor.cs` with `PdfPig`, `CacheIndex.cs` `doc_files`/`doc_search`, `Reconciler.cs`, `VaultEndpoints.cs`, `SearchView.svelte`):** Extracts and FTS-indexes text from `.pdf`, `.txt`, `.csv`, `.json`, `.log`, `.xml`, `.html`, `.yaml`, etc. in vault `attachments/` and linked folders (cached by `mtime`+`size` in the rebuildable SQLite cache). Search shows document hits with an extension badge (`PDF`, `TXT`, etc.) and opens PDFs in the built-in PDF viewer.
+- **Split-pane Notes (`NotesView.svelte`, `links.svelte.ts`, `layout.svelte.ts`):** When split view is open, the redundant bottom-left Preview box in **Notes** is hidden automatically and single-clicking any note opens it straight into the right-hand pane (navigating the active unpinned tab).
+
 ## High-value upgrades (2026-12-15, build 2026.15.12.64)
 
 Implemented five upgrades inspired by a review of Anvil Space (unreleased; staged locally into the owner's test copy):

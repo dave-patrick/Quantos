@@ -90,6 +90,31 @@ public static partial class Links
             yield return (m.Groups["id"].Value, m.Groups["check"].Value is "x" or "X", m.Groups["text"].Value.Trim(), m.Index);
     }
 
+    /// <summary>
+    /// Plain Markdown checkboxes (<c>- [ ] ...</c> / <c>- [x] ...</c>) outside fenced code blocks,
+    /// excluding lines already bound to a full task node (<c>&lt;!--task:ID--&gt;</c>).
+    /// Line numbers are 1-based within <paramref name="body"/>.
+    /// </summary>
+    public static IEnumerable<(int Line, bool Checked, string Text)> PlainCheckboxes(string body)
+    {
+        if (string.IsNullOrEmpty(body)) yield break;
+        var lines = body.Replace("\r\n", "\n").Split('\n');
+        var inFence = false;
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var raw = lines[i];
+            var trimmed = raw.TrimStart();
+            if (trimmed.StartsWith("```") || trimmed.StartsWith("~~~")) { inFence = !inFence; continue; }
+            if (inFence) continue;
+            if (raw.Contains("<!--task:", StringComparison.Ordinal)) continue;
+            var m = PlainCheckboxPattern().Match(raw);
+            if (!m.Success) continue;
+            var text = m.Groups["text"].Value.Trim();
+            if (text.Length == 0) continue;
+            yield return (i + 1, m.Groups["check"].Value is "x" or "X", text);
+        }
+    }
+
     /// <summary>Synced block regions: &lt;!--sync:ID--&gt; content &lt;!--/sync--&gt;. Content offsets exclude the markers.</summary>
     public static IEnumerable<(string Id, int ContentStart, int ContentEnd, string Content)> SyncRegions(string body)
     {
@@ -150,6 +175,9 @@ public static partial class Links
 
     [GeneratedRegex(@"^[ \t]*[-*+][ \t]+\[(?<check>[ xX])\][ \t]+(?<text>.*?)[ \t]*<!--task:(?<id>[0-9A-HJKMNP-TV-Z]{26})-->", RegexOptions.Multiline)]
     private static partial Regex InlineTaskPattern();
+
+    [GeneratedRegex(@"^[ \t]*[-*+][ \t]+\[(?<check>[ xX])\][ \t]+(?<text>.+)$")]
+    private static partial Regex PlainCheckboxPattern();
 }
 
 /// <summary>

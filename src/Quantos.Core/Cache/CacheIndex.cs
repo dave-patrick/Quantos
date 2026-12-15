@@ -34,6 +34,10 @@ public sealed record NodeFilter
 
 public sealed record SearchHit(string Id, string Title, string Type, string Workspace, string Path, string Snippet);
 
+public sealed record InlineCheckboxDto(string NoteId, string NoteTitle, string Workspace, string Path, int Line, bool Checked, string Text, string? TaskId = null);
+
+public sealed record CachedDocument(string Path, string Workspace, string Title, string Ext, long MTime, long Size);
+
 public sealed record LinkRef(string SourceId, string SourceTitle, string SourceWorkspace, string Target, string Kind, string Context);
 
 /// <summary>
@@ -48,7 +52,7 @@ public sealed record LinkRef(string SourceId, string SourceTitle, string SourceW
 /// </summary>
 public sealed partial class CacheIndex : IDisposable
 {
-    public const int Version = 13; // node_tags and nodes.parent: tag, folder and subtask filters run in SQL
+    public const int Version = 14; // note_checkboxes (plain inline checkboxes) and doc_files/doc_search (searchable PDFs & text docs)
     private readonly SqliteConnection _db;
     private readonly Lock _gate = new();
     private long _generation;
@@ -112,6 +116,7 @@ public sealed partial class CacheIndex : IDisposable
         Exec(db, """
             DROP TABLE IF EXISTS files; DROP TABLE IF EXISTS nodes; DROP TABLE IF EXISTS aliases;
             DROP TABLE IF EXISTS links; DROP TABLE IF EXISTS search; DROP TABLE IF EXISTS inline_tasks;
+            DROP TABLE IF EXISTS note_checkboxes; DROP TABLE IF EXISTS doc_files; DROP TABLE IF EXISTS doc_search; DROP TABLE IF EXISTS doc_search_map;
             DROP TABLE IF EXISTS attachment_refs; DROP TABLE IF EXISTS search_map; DROP TABLE IF EXISTS node_tags;
             CREATE TABLE files(path TEXT PRIMARY KEY COLLATE NOCASE, id TEXT, hash TEXT, mtime INTEGER, size INTEGER);
             CREATE INDEX files_id ON files(id);
@@ -133,6 +138,9 @@ public sealed partial class CacheIndex : IDisposable
             CREATE TABLE inline_tasks(note_id TEXT, task_id TEXT, checked INTEGER, text TEXT);
             CREATE INDEX inline_tasks_task ON inline_tasks(task_id);
             CREATE INDEX inline_tasks_note ON inline_tasks(note_id);
+            CREATE TABLE note_checkboxes(note_id TEXT, line INTEGER, checked INTEGER, text TEXT);
+            CREATE INDEX note_checkboxes_note ON note_checkboxes(note_id);
+            CREATE INDEX note_checkboxes_checked ON note_checkboxes(checked);
             CREATE TABLE attachment_refs(node_id TEXT, path TEXT COLLATE NOCASE);
             CREATE INDEX attachment_refs_path ON attachment_refs(path);
             CREATE INDEX attachment_refs_node ON attachment_refs(node_id);
@@ -140,6 +148,9 @@ public sealed partial class CacheIndex : IDisposable
             -- FTS5 can't index the UNINDEXED id column, so deleting by id scanned every row on every save
             -- (quadratic on a first open). This maps each node to its full-text rowid instead.
             CREATE TABLE search_map(id TEXT PRIMARY KEY, rid INTEGER);
+            CREATE TABLE doc_files(path TEXT PRIMARY KEY COLLATE NOCASE, workspace TEXT, title TEXT, ext TEXT, mtime INTEGER, size INTEGER);
+            CREATE VIRTUAL TABLE doc_search USING fts5(path UNINDEXED, title, body, tokenize='unicode61 remove_diacritics 2');
+            CREATE TABLE doc_search_map(path TEXT PRIMARY KEY COLLATE NOCASE, rid INTEGER);
             """);
         Exec(db, $"INSERT OR REPLACE INTO meta(key, value) VALUES('cache_version', '{Version}')");
         if (ownTransaction) Exec(db, "COMMIT");
@@ -249,6 +260,11 @@ public sealed partial class CacheIndex : IDisposable
                         Run("INSERT INTO links VALUES($s, $t, $k, NULL, $c)", ("$s", node.Id), ("$t", region.Id), ("$k", "sync"), ("$c", ContextLine(region.Content, 0)));
                     foreach (var task in Links.InlineTasks(node.Body))
                         Run("INSERT INTO inline_tasks VALUES($n, $t, $c, $x)", ("$n", node.Id), ("$t", task.Id), ("$c", task.Checked ? 1 : 0), ("$x", task.Text));
+                    if (node.Type is not (NodeTypes.Supertag or NodeTypes.Template or NodeTypes.SyncedBlock or "canvas"))
+                    {
+                        foreach (var cb in Links.PlainCheckboxes(node.Body))
+                            Run("INSERT INTO note_checkboxes VALUES($n, $l, $c, $x)", ("$n", node.Id), ("$l", cb.Line), ("$c", cb.Checked ? 1 : 0), ("$x", cb.Text));
+                    }
                     foreach (var attachment in Attachments.Find(node.Body))
                         Run("INSERT INTO attachment_refs VALUES($n, $p)", ("$n", node.Id), ("$p", attachment));
                     Run("INSERT INTO search(id, title, body) VALUES($id, $t, $b)", ("$id", node.Id), ("$t", node.Title), ("$b", Links.PlainText(node.Body)));
@@ -291,7 +307,7 @@ public sealed partial class CacheIndex : IDisposable
             var owner = RunScalar("SELECT path FROM nodes WHERE id=$id", ("$id", target));
             if (owner is not null && !string.Equals(owner, path, StringComparison.OrdinalIgnoreCase) && target != id) continue;
             Run("DELETE FROM search WHERE rowid IN (SELECT rid FROM search_map WHERE id=$id)", ("$id", target));
-            foreach (var table in new[] { "aliases WHERE id", "links WHERE src", "inline_tasks WHERE note_id", "attachment_refs WHERE node_id", "search_map WHERE id", "node_tags WHERE node_id", "nodes WHERE id" })
+            foreach (var table in new[] { "aliases WHERE id", "links WHERE src", "inline_tasks WHERE note_id", "note_checkboxes WHERE note_id", "attachment_refs WHERE node_id", "search_map WHERE id", "node_tags WHERE node_id", "nodes WHERE id" })
                 Run($"DELETE FROM {table}=$id", ("$id", target));
         }
         Run("DELETE FROM files WHERE path=$p", ("$p", path));
@@ -492,8 +508,99 @@ public sealed partial class CacheIndex : IDisposable
         using var r = cmd.ExecuteReader();
         var hits = new List<SearchHit>();
         while (r.Read()) hits.Add(new SearchHit(r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4), r.GetString(5)));
+        if (hits.Count < limit)
+        {
+            var remaining = limit - hits.Count;
+            var docSql = """
+                SELECT d.path, d.title, d.ext, d.workspace, snippet(doc_search, 2, '[[[', ']]]', '…', 12)
+                FROM doc_search JOIN doc_files d ON d.path = doc_search.path
+                WHERE doc_search MATCH $q
+                """ + (workspace is null ? "" : " AND (d.workspace=$ws OR d.workspace='')") + " ORDER BY bm25(doc_search, 0, 8.0, 1.0) LIMIT " + remaining;
+            using var dcmd = Command(db, docSql, ("$q", fts), ("$ws", workspace));
+            using var dr = dcmd.ExecuteReader();
+            while (dr.Read())
+            {
+                var path = dr.GetString(0);
+                hits.Add(new SearchHit("doc:" + path, dr.GetString(1), dr.GetString(2), dr.GetString(3), path, dr.GetString(4)));
+            }
+        }
         return hits;
     });
+
+    /// <summary>
+    /// All checkboxes living inside non-archived notes: both plain Markdown checkboxes (<c>note_checkboxes</c>)
+    /// and note-embedded tasks (<c>inline_tasks</c>), so Tasks › In notes always shows every checkbox in notes.
+    /// </summary>
+    public IReadOnlyList<InlineCheckboxDto> InlineCheckboxes(string? workspace = null, bool includeDone = false) => Read(db =>
+    {
+        var whereDone = includeDone ? "" : " AND c.checked = 0";
+        var whereWs = workspace is null ? "" : " AND n.workspace = $ws";
+        var sql = $"""
+            SELECT c.note_id, n.title, n.workspace, n.path, c.line, c.checked, c.text, NULL AS task_id
+            FROM note_checkboxes c JOIN nodes n ON n.id = c.note_id
+            WHERE n.archived = 0{whereDone}{whereWs}
+            UNION ALL
+            SELECT c.note_id, n.title, n.workspace, n.path, 0 AS line, c.checked, c.text, c.task_id
+            FROM inline_tasks c JOIN nodes n ON n.id = c.note_id
+            WHERE n.archived = 0{whereDone}{whereWs}
+            ORDER BY 2 COLLATE NOCASE, 5, 7 COLLATE NOCASE
+            """;
+        using var cmd = Command(db, sql, ("$ws", workspace));
+        using var r = cmd.ExecuteReader();
+        var list = new List<InlineCheckboxDto>();
+        while (r.Read())
+            list.Add(new InlineCheckboxDto(r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetInt32(4), r.GetInt32(5) != 0, r.GetString(6), r.IsDBNull(7) ? null : r.GetString(7)));
+        return list;
+    });
+
+    public IReadOnlyList<CachedDocument> AllDocuments() => Read(db =>
+    {
+        using var cmd = Command(db, "SELECT path, workspace, title, ext, mtime, size FROM doc_files");
+        using var r = cmd.ExecuteReader();
+        var list = new List<CachedDocument>();
+        while (r.Read())
+            list.Add(new CachedDocument(r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetInt64(4), r.GetInt64(5)));
+        return list;
+    });
+
+    public void UpsertDocument(string path, string workspace, string title, string ext, long mtime, long size, string body)
+    {
+        lock (_gate)
+        {
+            Changed();
+            using var tx = _batch is null ? _db.BeginTransaction() : null;
+            _local = tx;
+            try
+            {
+                Run("DELETE FROM doc_search WHERE rowid IN (SELECT rid FROM doc_search_map WHERE path=$p)", ("$p", path));
+                Run("DELETE FROM doc_search_map WHERE path=$p", ("$p", path));
+                Run("INSERT OR REPLACE INTO doc_files VALUES($p, $ws, $t, $e, $m, $s)",
+                    ("$p", path), ("$ws", workspace), ("$t", title), ("$e", ext), ("$m", mtime), ("$s", size));
+                Run("INSERT INTO doc_search(path, title, body) VALUES($p, $t, $b)", ("$p", path), ("$t", title), ("$b", body));
+                Run("INSERT OR REPLACE INTO doc_search_map(path, rid) VALUES($p, last_insert_rowid())", ("$p", path));
+                tx?.Commit();
+            }
+            finally { _local = null; }
+        }
+    }
+
+    public void RemoveDocument(string path)
+    {
+        lock (_gate)
+        {
+            Changed();
+            using var tx = _batch is null ? _db.BeginTransaction() : null;
+            _local = tx;
+            try
+            {
+                Run("DELETE FROM doc_search WHERE rowid IN (SELECT rid FROM doc_search_map WHERE path=$p)", ("$p", path));
+                Run("DELETE FROM doc_search_map WHERE path=$p", ("$p", path));
+                Run("DELETE FROM doc_files WHERE path=$p", ("$p", path));
+                tx?.Commit();
+            }
+            finally { _local = null; }
+        }
+    }
 
     /// <summary>
     /// Search words to an FTS5 query. Every word matches as a prefix; "quoted words" match as a phrase;

@@ -137,6 +137,60 @@ public sealed class Reconciler(WriteService writes)
             }
         }
 
+        IndexDocuments();
+
         return new ReconcileReport(scanned, changed, added, removed, adopted, temps, recovered, diagnostics, started.Elapsed, rebuilt);
+    }
+
+    private void IndexDocuments()
+    {
+        var existing = writes.Cache.AllDocuments().ToDictionary(d => d.Path, StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var sources = new List<(string Abs, string Rel, string Workspace)>();
+
+        if (Directory.Exists(Vault.Attachments))
+        {
+            foreach (var abs in Directory.EnumerateFiles(Vault.Attachments, "*", SearchOption.AllDirectories))
+            {
+                if (!DocumentTextExtractor.IsSupported(abs)) continue;
+                var rel = Vault.Relative(abs);
+                sources.Add((abs, rel, ""));
+            }
+        }
+        foreach (var (name, root) in Vault.LinkedRoots)
+        {
+            if (!Directory.Exists(root)) continue;
+            try
+            {
+                foreach (var abs in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+                {
+                    if (!DocumentTextExtractor.IsSupported(abs)) continue;
+                    var fname = Path.GetFileName(abs);
+                    if (fname.StartsWith('.') || fname.EndsWith(AtomicFile.TempSuffix, StringComparison.OrdinalIgnoreCase)) continue;
+                    var rel = Vault.LinkedPrefix + "/" + name + "/" + Path.GetRelativePath(root, abs).Replace('\\', '/');
+                    sources.Add((abs, rel, name));
+                }
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
+        foreach (var (abs, rel, workspace) in sources)
+        {
+            seen.Add(rel);
+            FileInfo info;
+            try { info = new FileInfo(abs); }
+            catch (IOException) { continue; }
+            if (!info.Exists || info.Length == 0 || info.Length > DocumentTextExtractor.MaxFileBytes) continue;
+            if (existing.TryGetValue(rel, out var hit) && hit.MTime == info.LastWriteTimeUtc.Ticks && hit.Size == info.Length)
+                continue;
+            var text = DocumentTextExtractor.Extract(abs);
+            if (string.IsNullOrWhiteSpace(text)) continue;
+            var ext = Path.GetExtension(abs).TrimStart('.').ToLowerInvariant();
+            writes.Cache.UpsertDocument(rel, workspace, Path.GetFileName(abs), ext, info.LastWriteTimeUtc.Ticks, info.Length, text);
+        }
+
+        foreach (var gone in existing.Keys.Where(p => !seen.Contains(p)))
+            writes.Cache.RemoveDocument(gone);
     }
 }

@@ -206,13 +206,26 @@ public static class VaultEndpoints
 
         api.MapPost("/attachments", async (VaultHost host, HttpContext ctx, string name) =>
         {
-            var (path, existed) = host.Require().Attachments.Add(ctx.Request.Body is { } s ? await Buffer(s) : Stream.Null, name, ctx.Actor());
+            var session = host.Require();
+            var (path, existed) = session.Attachments.Add(ctx.Request.Body is { } s ? await Buffer(s) : Stream.Null, name, ctx.Actor());
+            if (Core.Storage.DocumentTextExtractor.IsSupported(path))
+            {
+                var abs = session.Vault.Absolute(path);
+                var info = new FileInfo(abs);
+                if (info.Exists && Core.Storage.DocumentTextExtractor.Extract(abs) is { Length: > 0 } extracted)
+                    session.Cache.UpsertDocument(path, "", Path.GetFileName(abs), Path.GetExtension(abs).TrimStart('.').ToLowerInvariant(), info.LastWriteTimeUtc.Ticks, info.Length, extracted);
+            }
             var isImage = Path.GetExtension(path) is ".png" or ".jpg" or ".jpeg" or ".gif" or ".webp" or ".svg";
             return new { path, existed, markdown = (isImage ? "!" : "") + $"[{name.Replace("]", "")}]({path})" };
         });
         api.MapGet("/attachments/audit", (VaultHost host) => host.Require().Attachments.Audit());
         api.MapPost("/attachments/trash", (VaultHost host, HttpContext ctx, ExportBody b) =>
-            host.Require().Attachments.TrashOrphan(b.Path ?? "", ctx.Actor()));
+        {
+            var session = host.Require();
+            var res = session.Attachments.TrashOrphan(b.Path ?? "", ctx.Actor());
+            if (!string.IsNullOrWhiteSpace(b.Path)) session.Cache.RemoveDocument(b.Path);
+            return res;
+        });
 
         api.MapGet("/notifications", (VaultHost host) => host.Require().Notifications.List());
 

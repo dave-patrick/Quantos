@@ -574,6 +574,41 @@ public sealed partial class TaskService : ITaskHooks
         }
     }
 
+    public IReadOnlyList<InlineCheckboxDto> ListInlineCheckboxes(string? workspace = null, bool includeDone = false) =>
+        Cache.InlineCheckboxes(workspace, includeDone);
+
+    /// <summary>
+    /// Toggles a plain Markdown checkbox (<c>- [ ]</c> ↔ <c>- [x]</c>) at the given 1-based line in a note's body,
+    /// saving through <see cref="WriteService"/> so history, cache and live updates stay in sync.
+    /// </summary>
+    public InlineCheckboxDto ToggleInlineCheckbox(string nodeId, int line, bool done, Actor actor, string? taskId = null)
+    {
+        if (!string.IsNullOrWhiteSpace(taskId))
+        {
+            var updated = SetStatus(taskId, done ? TaskStatus.Done : TaskStatus.Todo, actor);
+            var note = _writes.Require(nodeId);
+            return new InlineCheckboxDto(note.Id, note.Title, note.Workspace, note.Path, line, done, updated.Title, taskId);
+        }
+        var node = _writes.Require(nodeId);
+        var eol = node.Body.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        var lines = node.Body.Replace("\r\n", "\n").Split('\n');
+        if (line < 1 || line > lines.Length)
+            throw new QuantosException("That checkbox line is no longer in the note.", 404);
+        var idx = line - 1;
+        var raw = lines[idx];
+        var m = Regex.Match(raw, @"^(?<prefix>[ \t]*[-*+][ \t]+\[)(?<check>[ xX])(?<suffix>\][ \t]+(?<text>.+))$");
+        if (!m.Success)
+            throw new QuantosException("That line isn't a checkbox anymore.", 409);
+        lines[idx] = m.Groups["prefix"].Value + (done ? "x" : " ") + m.Groups["suffix"].Value;
+        var newBody = string.Join(eol, lines);
+        var saved = _writes.UpdateFields(nodeId, node.Hash, null, null, actor, newBody);
+        if (saved.Status == SaveStatus.Conflict)
+            throw new QuantosException("The note changed on disk. Refresh and try again.", 409);
+        if (saved.Status != SaveStatus.Saved && saved.Status != SaveStatus.Unchanged)
+            throw new QuantosException(saved.Message ?? "Couldn't update that checkbox.", 422);
+        return new InlineCheckboxDto(node.Id, node.Title, node.Workspace, node.Path, line, done, m.Groups["text"].Value.Trim());
+    }
+
     // ---- helpers ------------------------------------------------------------------------------
 
     private static string? ValidDate(string? value, string what)

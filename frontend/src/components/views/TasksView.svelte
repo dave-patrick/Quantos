@@ -1,25 +1,83 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { priorityLabel } from '../../lib/taskLevels';
   import { day } from '../../lib/today.svelte';
   import { tasks, type TaskDto } from '../../lib/tasks.svelte';
   import { app } from '../../lib/state.svelte';
   import type { Tab } from '../../lib/layout.svelte';
   import { api } from '../../lib/api';
+  import { onChange } from '../../lib/events';
+  import { openNode, whereFrom } from '../../lib/links.svelte';
   import TaskRow from '../TaskRow.svelte';
   import QuickAdd from '../QuickAdd.svelte';
   import Icon from '../Icon.svelte';
   import { isCompactAndroid } from '../../lib/platform';
+
+  interface InlineCheckbox {
+    noteId: string;
+    noteTitle: string;
+    workspace: string;
+    path: string;
+    line: number;
+    checked: boolean;
+    text: string;
+    taskId?: string | null;
+  }
 
   let {}: { tab: Tab } = $props();
 
   type Group = 'none' | 'due' | 'project' | 'priority' | 'status' | 'stage' | 'assignee';
   let group = $state<Group>('due');
   let scope = $state<'workspace' | 'all'>('workspace');
-  let mode = $state<'list' | 'board'>('list');
+  let mode = $state<'list' | 'board' | 'notes'>('list');
   let filter = $state('');
   let showDone = $state(false);
   let optionsOpen = $state(false);
+  let inlineItems = $state<InlineCheckbox[]>([]);
+  let inlineLoading = $state(false);
   const today = $derived(day.today);
+
+  async function loadInline() {
+    inlineLoading = true;
+    try {
+      const ws = scope === 'all' ? '' : `&workspace=${encodeURIComponent(app.workspace)}`;
+      inlineItems = await api.get<InlineCheckbox[]>(`tasks/inline?include=all${ws}`);
+    } catch { inlineItems = []; }
+    finally { inlineLoading = false; }
+  }
+
+  onMount(() => {
+    void loadInline();
+    let timer: ReturnType<typeof setTimeout>;
+    const off = onChange(() => { clearTimeout(timer); timer = setTimeout(() => void loadInline(), 300); });
+    return () => { clearTimeout(timer); off(); };
+  });
+  $effect(() => { void scope; void app.workspace; void loadInline(); });
+
+  const filteredInline = $derived(inlineItems.filter((i) =>
+    !filter.trim() || i.text.toLowerCase().includes(filter.trim().toLowerCase()) || i.noteTitle.toLowerCase().includes(filter.trim().toLowerCase())));
+  const openInline = $derived(filteredInline.filter((i) => !i.checked));
+  const doneInline = $derived(filteredInline.filter((i) => i.checked));
+  const inlineGroups = $derived.by(() => {
+    const map = new Map<string, { noteId: string; noteTitle: string; path: string; items: InlineCheckbox[] }>();
+    for (const item of openInline) {
+      let g = map.get(item.noteId);
+      if (!g) { g = { noteId: item.noteId, noteTitle: item.noteTitle, path: item.path, items: [] }; map.set(item.noteId, g); }
+      g.items.push(item);
+    }
+    return [...map.values()];
+  });
+
+  async function toggleInline(item: InlineCheckbox, done: boolean) {
+    const prev = item.checked;
+    item.checked = done;
+    try {
+      await api.post('tasks/inline/toggle', { nodeId: item.noteId, line: item.line, done, taskId: item.taskId ?? null });
+    } catch (e) {
+      item.checked = prev;
+      app.error(e);
+    }
+  }
 
   const label = (v: string | null) => (v ? (/\|([^\]]+)\]\]$/.exec(v)?.[1] ?? v) : null);
 
@@ -110,6 +168,7 @@
         <div class="seg">
           <button class:on={mode === 'list'} onclick={() => (mode = 'list')} title="List"><Icon name="list" size={14} /></button>
           <button class:on={mode === 'board'} onclick={() => (mode = 'board')} title="Board"><Icon name="kanban" size={14} /></button>
+          <button class:on={mode === 'notes'} onclick={() => (mode = 'notes')} title="Open checkboxes inside notes">In notes{#if openInline.length} <span class="badge-n">{openInline.length}</span>{/if}</button>
         </div>
         <button class="icon-btn" title="Save a calendar file (.ics) to the exports folder" onclick={exportCalendar}><Icon name="calendar" size={15} /></button>
       </div>
@@ -137,6 +196,42 @@
         </button>
         {#if showDone}{#each done as t (t.id)}<TaskRow task={t} compact />{/each}{/if}
       </section>
+    {:else if mode === 'notes'}
+      {#each inlineGroups as g (g.noteId)}
+        <section>
+          <h2 class="label">
+            <button class="note-jump" onclick={(e) => openNode(g.noteId, whereFrom(e), g.noteTitle)}><Icon name="file-text" size={13} /> {g.noteTitle}</button>
+            <span class="faint">{g.items.length}</span>
+          </h2>
+          <div class="inline-list">
+            {#each g.items as item (`${item.noteId}:${item.taskId ?? item.line}:${item.text}`)}
+              <div class="inline-row">
+                <input type="checkbox" aria-label={item.text} checked={item.checked} onchange={(e) => toggleInline(item, (e.target as HTMLInputElement).checked)} />
+                <button class="inline-text" onclick={(e) => openNode(item.noteId, whereFrom(e), item.noteTitle)}>{item.text}</button>
+              </div>
+            {/each}
+          </div>
+        </section>
+      {:else}
+        <div class="empty-state"><h3>{inlineLoading ? 'Scanning notes…' : 'No open checkboxes in notes'}</h3><p>Type <code>- [ ]</code> in any note and it will show up here, while staying inside its note.</p></div>
+      {/each}
+
+      <section class="drawer">
+        <button class="drawer-toggle" onclick={() => (showDone = !showDone)}>
+          <Icon name={showDone ? 'chevron-down' : 'chevron-right'} size={13} /> Completed in notes <span class="faint">{doneInline.length}</span>
+        </button>
+        {#if showDone}
+          <div class="inline-list">
+            {#each doneInline.slice(0, 200) as item (`${item.noteId}:${item.taskId ?? item.line}:${item.text}`)}
+              <div class="inline-row done">
+                <input type="checkbox" aria-label={item.text} checked={item.checked} onchange={(e) => toggleInline(item, (e.target as HTMLInputElement).checked)} />
+                <button class="inline-text" onclick={(e) => openNode(item.noteId, whereFrom(e), item.noteTitle)}>{item.text}</button>
+                <span class="faint inline-src">{item.noteTitle}</span>
+              </div>
+            {/each}
+          </div>
+        {/if}
+      </section>
     {:else}
       <div class="board">
         {#each columns as [name, list] (name)}
@@ -162,8 +257,18 @@
   .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; max-width: 100%; }
   .controls .input { height: 30px; width: auto; max-width: 100%; min-width: 0; font-size: var(--fs-base); }
   .seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--radius); overflow: hidden; }
-  .seg button { border: 0; background: none; color: var(--text-muted); padding: 6px 10px; display: grid; }
+  .seg button { border: 0; background: none; color: var(--text-muted); padding: 6px 10px; display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-sm); }
   .seg button.on { background: var(--accent-wash); color: var(--accent); }
+  .badge-n { font: 700 11px/1 var(--font-mono); padding: 1px 5px; border-radius: 999px; background: var(--bg-raised); color: var(--text-soft); }
+  .note-jump { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 0; color: var(--text); font: inherit; cursor: pointer; }
+  .note-jump:hover { color: var(--accent); text-decoration: underline; }
+  .inline-list { display: grid; gap: 2px; }
+  .inline-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--radius); }
+  .inline-row:hover { background: var(--bg-hover); }
+  .inline-row input[type='checkbox'] { width: 16px; height: 16px; flex: none; cursor: pointer; }
+  .inline-text { flex: 1; text-align: left; border: 0; background: none; padding: 0; color: var(--text); font: var(--fs-md)/1.4 var(--font-body); cursor: pointer; }
+  .inline-row.done .inline-text { text-decoration: line-through; color: var(--text-muted); }
+  .inline-src { font-size: var(--fs-xs); white-space: nowrap; }
   section { margin-top: 16px; }
   h2 { margin: 0 0 4px 4px; }
   h2.danger { color: var(--danger); }
