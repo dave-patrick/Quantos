@@ -38,7 +38,7 @@ function editorOrHint() {
   return view;
 }
 
-/** Turns the current line, or every line the selection touches, into task lines. */
+/** Turns the current line, or every line the selection touches, into task lines (or starts a new task on a blank line). */
 export function convertToTasks() {
   const view = editorOrHint();
   if (!view) return;
@@ -46,7 +46,15 @@ export function convertToTasks() {
   if (state.readOnly) { app.toast('This note is read-only.', 'info'); return; }
   const sel = state.selection.main;
   const from = state.doc.lineAt(sel.from).from, to = state.doc.lineAt(sel.to).to;
-  const { text, changed } = toTaskLines(state.sliceDoc(from, to));
+  const slice = state.sliceDoc(from, to);
+  if (sel.empty && !slice.trim()) {
+    const indent = /^\s*/.exec(slice)?.[0] ?? '';
+    const insert = `${indent}- [ ] `;
+    view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, userEvent: 'input' });
+    view.focus();
+    return;
+  }
+  const { text, changed } = toTaskLines(slice);
   if (!changed) { app.toast('Already tasks (or nothing to convert).', 'info'); return; }
   view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length }, userEvent: 'input' });
   view.focus();
