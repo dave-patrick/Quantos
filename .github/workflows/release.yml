@@ -55,6 +55,7 @@ jobs:
           name: win-x64-package
           path: publish/Quantos-*-win-x64.zip
           if-no-files-found: error
+          retention-days: 1
 
   android:
     runs-on: [self-hosted, Linux, X64]
@@ -129,6 +130,7 @@ jobs:
             publish/android/*.apk
             publish/android/*.sha256
           if-no-files-found: error
+          retention-days: 1
 
   release:
     needs: [windows, android]
