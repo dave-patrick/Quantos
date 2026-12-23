@@ -23,11 +23,9 @@
     </button>
     <span class="wordmark" role="img" aria-label="Quantos">{@html wordmark}</span>
     <WorkspaceSwitcher />
-    {#if newItem}
-      <button class="tool" class:icon-only={!toolbar.showLabels} title="{newItem.title}{keysFor(newItem.id) ? ` (${displayKeys(keysFor(newItem.id))})` : ''}" onclick={() => run(newItem.id)}>
-        <Icon name={newItem.icon ?? 'plus'} size={15} />{#if toolbar.showLabels}<span>{newItem.label}</span>{/if}
-      </button>
-    {/if}
+    <button class="tool" class:icon-only={!toolbar.showLabels} title="Quick capture" onclick={() => capture.show()}>
+      <Icon name="inbox" size={15} />{#if toolbar.showLabels}<span>Quick capture</span>{/if}
+    </button>
   </div>
 
   <nav class="toolbar" aria-label="Quick actions">
@@ -51,9 +49,6 @@
         <Icon name={splitItem.icon ?? 'split'} size={15} />{#if toolbar.showLabels}<span>{splitItem.label}</span>{/if}
       </button>
     {/if}
-    <button class="tool" class:icon-only={!toolbar.showLabels} title="Quick Capture" onclick={() => capture.show()}>
-      <Icon name="inbox" size={15} />{#if toolbar.showLabels}<span>Quick Capture</span>{/if}
-    </button>
     <button class="search" class:labelled={toolbar.showLabels} aria-label="Search or jump to" title="Search or jump to ({displayKeys(keysFor('palette.files'))})" onclick={() => run('palette.files')}>
       <Icon name="search" size={16} />{#if toolbar.showLabels}<span>Search</span>{/if}
     </button>

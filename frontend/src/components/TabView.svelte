@@ -30,6 +30,7 @@
   import AttachmentsView from './views/AttachmentsView.svelte';
   import TemplatesView from './views/TemplatesView.svelte';
   import SupertagsView from './views/SupertagsView.svelte';
+import InboxView from './views/InboxView.svelte';
   import GraphView from './views/GraphView.svelte';
   import NotificationsView from './views/NotificationsView.svelte';
   import PdfView from './views/PdfView.svelte';
@@ -75,6 +76,8 @@
   <DiagnosticsView />
 {:else if tab.kind === 'settings'}
   <SettingsView {tab} />
+{:else if tab.kind === 'inbox'}
+  <InboxView />
 {:else if tab.kind === 'tasks'}
   <TasksView {tab} />
 {:else if tab.kind === 'myday'}

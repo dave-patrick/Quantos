@@ -37,6 +37,7 @@
     { kind: 'notes', label: 'Notes', icon: 'file-text' },
     { kind: 'daily', label: 'Daily stream', icon: 'calendar' },
     { kind: 'myday', label: 'My Day', icon: 'sun' },
+    { kind: 'inbox', label: 'Inbox', icon: 'inbox' },
     { kind: 'tasks', label: 'Tasks', icon: 'check-square' },
     { kind: 'timeline', label: 'Timeline', icon: 'clock' },
     { kind: 'gantt', label: 'Gantt', icon: 'gantt' },
@@ -61,7 +62,7 @@
 
   // The top list can be reordered and trimmed, and whole sections hidden (per device, in prefs).
   type NavItem = { key: string; label: string; icon: string; kind?: TabKind };
-  const allItems: NavItem[] = [...nav.map((n) => ({ key: n.kind, ...n })), { key: 'capture', label: 'Quick capture', icon: 'inbox' }, { key: 'terminal', label: 'Terminal', icon: 'terminal' }];
+  const allItems: NavItem[] = [...nav.map((n) => ({ key: n.kind, ...n })), { key: 'terminal', label: 'Terminal', icon: 'terminal' }];
   const sections = [{ key: 'pinned', label: 'Pinned views' }, { key: 'folders', label: 'Folders' }, { key: 'queries', label: 'Saved queries' }, { key: 'tags', label: 'Supertags' }, { key: 'tools', label: 'Vault' }];
   const ordered = $derived.by(() => {
     const rank = (k: string) => { const i = prefs.sidebarOrder.indexOf(k); return i < 0 ? 1000 + allItems.findIndex((x) => x.key === k) : i; };
@@ -126,7 +127,7 @@
   }
 
   const navGroups = [
-    { key: 'work', label: 'Everyday', items: ['notes', 'daily', 'myday', 'tasks', 'capture'] },
+    { key: 'work', label: 'Everyday', items: ['notes', 'daily', 'myday', 'inbox', 'tasks'] },
     { key: 'planning', label: 'Planning', items: ['timeline', 'gantt', 'review', 'sprints', 'goals', 'focus', 'habits'] },
     { key: 'explore', label: 'Explore and tools', items: ['search', 'ask', 'graph', 'map', 'terminal'] }
   ];

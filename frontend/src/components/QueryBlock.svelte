@@ -3,11 +3,13 @@
   import { onChange, isContentChange, onResync } from '../lib/events';
   import { runQueryText, type QueryResult } from '../lib/query';
   import DataTable from './DataTable.svelte';
+  import BoardView from './BoardView.svelte';
   import { exportRowsAsCsv } from '../lib/csvexport';
   import Icon from './Icon.svelte';
 
   let { text, onedit }: { text: string; onedit: () => void } = $props();
   let result = $state<QueryResult | null>(null);
+  let mode = $state<'table' | 'board'>('table');
   let timer: ReturnType<typeof setTimeout>;
 
   async function run() {
@@ -27,13 +29,20 @@
   <div class="head">
     <Icon name="filter" size={13} /> <span>Query</span>
     {#if result && !result.error}<span class="faint">{result.total} result{result.total === 1 ? '' : 's'}</span>{/if}
-    {#if result && !result.error && result.rows.length}<button class="edit" onclick={() => exportRowsAsCsv('query', result!.columns, result!.rows)}><Icon name="download" size={12} /> CSV</button>{/if}
+    {#if result && !result.error && result.rows.length}
+      <button class="edit" onclick={() => (mode = mode === 'table' ? 'board' : 'table')}>{mode === 'table' ? 'Board' : 'Table'}</button>
+      <button class="edit" onclick={() => exportRowsAsCsv('query', result!.columns, result!.rows)}><Icon name="download" size={12} /> CSV</button>
+    {/if}
     <button class="edit" onclick={onedit}><Icon name="code" size={12} /> Edit query</button>
   </div>
   {#if result?.error}
     <p class="error">{result.error}</p>
   {:else if result}
-    <DataTable rows={result.rows} columns={result.columns} onchanged={run} />
+    {#if mode === 'board'}
+      <BoardView rows={result.rows} columns={result.columns} onchanged={run} />
+    {:else}
+      <DataTable rows={result.rows} columns={result.columns} onchanged={run} />
+    {/if}
   {/if}
 </div>
 

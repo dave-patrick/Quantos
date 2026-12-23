@@ -160,6 +160,7 @@ public static class Program
         UpdateEndpoints.Map(app);
         SyncEndpoints.Map(app);
         FolderBridgeEndpoints.Map(app);
+        ImportEndpoints.Map(app);
         GoogleTasksEndpoints.Map(app);
         McpHttpEndpoints.Map(app);
         app.MapFallback("/api/{**rest}", () => Results.NotFound(new { error = "No such endpoint." }));

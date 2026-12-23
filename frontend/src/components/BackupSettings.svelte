@@ -31,6 +31,29 @@
   let restoreEncFolder = $state('');
   let notes = $state<BackupNote[]>([]);
   let noteFilter = $state('');
+  let importFolder = $state('');
+  let importTarget = $state('');
+  let importCsv = $state('');
+  let importBusy = $state(false);
+
+  async function runImportMarkdown() {
+    importBusy = true;
+    try {
+      const res = await api.post<any>('import/markdown-folder', { folder: importFolder, workspace: app.workspace, targetFolder: importTarget || null });
+      app.toast(`Imported ${res.imported} note${res.imported === 1 ? '' : 's'}${res.skipped ? `, skipped ${res.skipped}` : ''}.`, 'ok');
+      importFolder=''; importTarget='';
+    } catch (e) { app.error(e); }
+    finally { importBusy = false; }
+  }
+  async function runImportCsv() {
+    importBusy = true;
+    try {
+      const res = await api.post<any>('import/csv', { csv: importCsv, workspace: app.workspace, targetFolder: importTarget || null });
+      app.toast(`Imported ${res.imported} row${res.imported === 1 ? '' : 's'}${res.skipped ? `, skipped ${res.skipped}` : ''}.`, 'ok');
+      importCsv='';
+    } catch (e) { app.error(e); }
+    finally { importBusy = false; }
+  }
 
   function parseExtraFolders(text: string): string[] | null {
     const list = text.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
@@ -154,7 +177,21 @@
   }
 </script>
 
-<h2>Backups</h2>
+<h2>Backups and imports</h2>
+<p class="faint intro">Back up the vault on a schedule, restore saved copies, or import Markdown/CSV into your workspace.</p>
+
+<h3>Imports</h3>
+<p class="muted">Import a folder of <code>.md</code> files or paste CSV rows into the active workspace.</p>
+<div class="field top"><span>Markdown folder</span><input class="input" bind:value={importFolder} placeholder="C:\path\to\notes" /></div>
+<div class="field"><span>Target folder (optional)</span><input class="input narrow" bind:value={importTarget} placeholder="Imported" /></div>
+<div class="row"><button class="btn" disabled={importBusy || !importFolder.trim()} onclick={runImportMarkdown}>Import .md files</button></div>
+<details><summary>Import CSV</summary>
+  <p class="muted">Header row required (title/name; optional type,status,due,body/notes).</p>
+  <textarea class="input" rows="5" bind:value={importCsv} placeholder="title,type,status,due&#10;My task,task,todo,2026-12-31"></textarea>
+  <div class="row"><button class="btn" disabled={importBusy || !importCsv.trim()} onclick={runImportCsv}>Import CSV</button></div>
+</details>
+
+<h3>Backups</h3>
 <p class="faint intro">Quantos backs up the vault on a schedule while it's running: a zip of every note, task, attachment and setting, checked file by file after it's written. Keep backups on another drive, OneDrive or a network share for real safety. Restoring never overwrites your vault.</p>
 
 {#if status && draft}

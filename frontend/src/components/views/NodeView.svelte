@@ -32,6 +32,22 @@
   let scroller = $state<HTMLDivElement | null>(null);
   let view = $state<EditorView | null>(null);
   let titleDraft = $state('');
+  let fileInput = $state<HTMLInputElement | null>(null);
+  async function attachFiles(e: Event) {
+    const files = [...((e.target as HTMLInputElement).files ?? [])];
+    (e.target as HTMLInputElement).value = '';
+    if (!files.length) return;
+    for (const file of files) {
+      try {
+        const res = await fetch(`/api/attachments?name=${encodeURIComponent(file.name || 'file')}`, { method: 'POST', credentials: 'same-origin', headers: { 'X-Quantos-Request': '1', 'Content-Type': 'application/octet-stream' }, body: file });
+        const data = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(data?.error ?? 'Upload failed');
+        const md = data.markdown as string;
+        if (view) view.dispatch({ changes: { from: view.state.selection.main.head, insert: md + '\n' } });
+        else doc.edit(doc.body + (doc.body.endsWith('\n') ? '' : '\n') + md + '\n');
+      } catch (err) { app.error(err); }
+    }
+  }
   /** Locked note or reading mode: the text, title and properties are shown but can't be changed. */
   const noEdit = $derived(!!doc.node?.locked || prefs.reading);
   let editingTitle = $state(false);
@@ -216,6 +232,8 @@
       <button class="icon-btn" aria-pressed={showToc} title="Table of contents" onclick={() => (showToc = !showToc)}><Icon name="list" /></button>
       <button class="icon-btn" aria-pressed={doc.raw} title={doc.raw ? 'Back to the editor' : 'Edit the Markdown source'} disabled={doc.node?.readOnly || noEdit}
         onclick={() => doc.setRaw(!doc.raw)}><Icon name="code" /></button>
+      <button class="icon-btn" title="Attach file" onclick={() => fileInput?.click()}><Icon name="paperclip" /></button>
+      <input bind:this={fileInput} type="file" multiple style="display:none" onchange={attachFiles} />
       <button class="icon-btn" title="Version history" onclick={() => layout.open({ kind: 'history', nodeId: id, title: `History: ${doc.node?.title ?? ''}` }, 'new')}><Icon name="history" /></button>
       <button class="icon-btn icon-btn-danger" title="Move to trash" onclick={trashDoc}><Icon name="trash" size={14} /></button>
       <NodeMenu {doc} {paneIndex} onoutline={() => (showToc = !showToc)} oncopymd={() => copyMarkdown(doc.body).then(() => app.toast('Copied as Markdown.', 'ok'))} oncopyrich={() => copyRich(doc.body).then(() => app.toast('Copied as rich text.', 'ok'))} />
