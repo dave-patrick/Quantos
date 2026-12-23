@@ -5,6 +5,16 @@ The plan these releases implement is [BUILD-PLAN.md](BUILD-PLAN.md); the current
 and how to work on it is [documentation/PROJECT-STATUS.md](documentation/PROJECT-STATUS.md).
 Release downloads: <https://github.com/dave-patrick/Quantos/releases>.
 
+## 0.3.7 - 2026-12-23
+
+- **Inbox, capture, and query views:**
+  - Added an Inbox triage view and moved Quick capture to the header.
+  - Added a Table/Board toggle for query results with drag-drop status moves.
+- **Imports:**
+  - Added Markdown folder and CSV import (Backups and imports settings) and import endpoints.
+- **Notes:**
+  - Added a note-header attach-file button for uploads.
+
 ## 0.3.6 — 2026-12-11 (build 2026.11.12.63)
 
 - **Background MCP server:**
