@@ -22,6 +22,16 @@ public static class ReplaceEndpoints
             return host.Require().Replace.Apply(body, ctx.Actor());
         });
 
+        // The same results, as text you can type in.
+        api.MapPost("/excerpts", (VaultHost host, HttpContext ctx, ReplaceQuery body) =>
+            host.Require().Replace.Excerpts(body, ctx.Actor()));
+
+        api.MapPost("/excerpts/apply", (VaultHost host, HttpContext ctx, IReadOnlyList<NoteEdits> body) =>
+        {
+            if (ctx.Actor().Kind is not (ActorKind.User or ActorKind.Cli)) throw new QuantosException("Only you can edit many notes at once.", 403);
+            return host.Require().Replace.ApplyEdits(body, ctx.Actor());
+        });
+
         api.MapPost("/undo/{id}", (VaultHost host, HttpContext ctx, string id) =>
         {
             if (ctx.Actor().Kind is not (ActorKind.User or ActorKind.Cli)) throw new QuantosException("Only you can replace across notes.", 403);

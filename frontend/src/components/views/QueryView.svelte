@@ -9,6 +9,7 @@
   import { supertags } from '../../lib/supertags.svelte';
   import { cellValue, display, parsePasted, propertyKey, runQuery, typedValue, type QueryRow } from '../../lib/query';
   import { exportRowsAsCsv } from '../../lib/csvexport';
+  import { editTab } from '../../lib/editResults';
   import { openNode, whereFrom } from '../../lib/links.svelte';
   import DataTable from '../DataTable.svelte';
   import Icon from '../Icon.svelte';
@@ -175,6 +176,7 @@
           </div>
           <button class="btn ghost" onclick={() => (editingSpec = !editingSpec)}><Icon name="filter" size={14} /> {editingSpec ? 'Hide query' : 'Edit query'}</button>
           <button class="btn ghost" onclick={() => (pasteOpen = !pasteOpen)}><Icon name="upload" size={14} /> Paste or import</button>
+          <button class="btn ghost" disabled={!rows.length} title="Find text in these notes and edit it in one list" onclick={() => layout.open(editTab({ find: view.query.text ?? '', ids: rows.map((r) => r.id), from: view.name || 'this view' }), 'new')}><Icon name="edit" size={14} /> Edit text</button>
           <button class="btn ghost" disabled={!rows.length} onclick={() => exportRowsAsCsv(view.name || 'view', columns, rows)}><Icon name="download" size={14} /> Export CSV</button>
           <label class="pin"><input type="checkbox" bind:checked={view.pinned} /> Pin</label>
           <label class="pin" title="Show as a folder in the sidebar"><input type="checkbox" bind:checked={view.virtualFolder} /> Folder</label>

@@ -87,14 +87,17 @@ public sealed partial class FindReplaceService(WriteService writes)
             }
             else if (result.Status != SaveStatus.Unchanged) skipped.Add(node.Title + (node.Locked ? " (locked)" : result.Status == SaveStatus.Conflict ? " (changed meanwhile)" : ""));
         }
-        string? undoId = null;
-        if (undo.Count > 0)
-        {
-            undoId = Ulid.New();
-            _undo[undoId] = undo;
-            foreach (var old in _undo.Keys.Order().SkipLast(10).ToList()) _undo.TryRemove(old, out _);
-        }
-        return new ReplaceOutcome(undoId, undo.Count, replaced, skipped);
+        return new ReplaceOutcome(Remember(undo), undo.Count, replaced, skipped);
+    }
+
+    /// <summary>Keeps the last ten batches for undo. Returns the batch's id, or null when nothing changed.</summary>
+    private string? Remember(List<(string Id, string Before, string AfterHash)> undo)
+    {
+        if (undo.Count == 0) return null;
+        var undoId = Ulid.New();
+        _undo[undoId] = undo;
+        foreach (var old in _undo.Keys.Order().SkipLast(10).ToList()) _undo.TryRemove(old, out _);
+        return undoId;
     }
 
     /// <summary>Puts the batch's notes back, except any edited since (those keep their newer text).</summary>

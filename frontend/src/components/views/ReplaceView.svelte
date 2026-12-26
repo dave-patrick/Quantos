@@ -1,21 +1,31 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { api } from '../../lib/api';
   import { app } from '../../lib/state.svelte';
   import { openNode, whereFrom } from '../../lib/links.svelte';
+  import type { Tab } from '../../lib/layout.svelte';
+  import { parseEditTab } from '../../lib/editResults';
   import Icon from '../Icon.svelte';
+  import EditResults from '../EditResults.svelte';
 
   /** Batch find and replace (Release 1.1): preview every change, choose the notes, undo the lot. */
   interface Sample { line: number; before: string; after: string }
   interface Hit { id: string; title: string; path: string; count: number; locked: boolean; samples: Sample[] }
   interface Preview { notes: Hit[]; total: number; truncated: boolean }
 
-  let find = $state('');
+  let { tab }: { tab: Tab } = $props();
+  const scope = untrack(() => parseEditTab(tab.arg));
+  // Replace the same way everywhere, or type in the results themselves.
+  let mode = $state<'replace' | 'edit'>(scope ? 'edit' : 'replace');
+  let ids = $state<string[] | undefined>(scope?.ids);
+  let dirty = $state(false);
+
+  let find = $state(scope?.find ?? '');
   let replace = $state('');
   let matchCase = $state(false);
   let wholeWord = $state(false);
   let regex = $state(false);
-  let everywhere = $state(false);
+  let everywhere = $state(scope?.everywhere ?? false);
   let preview = $state<Preview | null>(null);
   let problem = $state('');
   let chosen = $state<Record<string, boolean>>({});
@@ -26,17 +36,18 @@
 
   onMount(() => box?.focus());
 
-  const query = () => ({ find, replace, regex, matchCase, wholeWord, workspace: everywhere ? null : app.workspace });
+  const query = () => ({ find, replace, regex, matchCase, wholeWord, workspace: ids || everywhere ? null : app.workspace, ids });
 
   // Previews follow the typing, a moment after it stops.
   $effect(() => {
-    void [find, replace, matchCase, wholeWord, regex, everywhere];
+    void [find, replace, matchCase, wholeWord, regex, everywhere, ids, mode];
     clearTimeout(timer);
-    if (!find) { preview = null; problem = ''; return; }
+    if (!find || mode === 'edit') { preview = null; problem = ''; return; }
     timer = setTimeout(load, 300);
   });
 
   async function load() {
+    if (mode === 'edit') return;
     const mine = ++seq;
     try {
       const p = await api.post<Preview>('replace/preview', query());
@@ -85,23 +96,32 @@
 <div class="scroll replace">
   <div class="inner">
     <h1><Icon name="replace" size={22} /> Find and replace</h1>
-    <p class="faint intro">Changes the text of notes, never their properties, links or task markers (rename a note to change its links). Locked notes are left alone.</p>
+    <div class="seg" role="group" aria-label="How to change the notes">
+      <button class:on={mode === 'replace'} aria-pressed={mode === 'replace'} disabled={dirty} onclick={() => (mode = 'replace')}>Replace all</button>
+      <button class:on={mode === 'edit'} aria-pressed={mode === 'edit'} onclick={() => (mode = 'edit')}>Edit by hand</button>
+    </div>
+    <p class="faint intro">{mode === 'edit'
+      ? 'Type in the results to change each note. Nothing is saved until you press Save, and you can undo the lot.'
+      : 'Changes the text of notes, never their properties, links or task markers (rename a note to change its links). Locked notes are left alone.'}</p>
+    {#if ids}<p class="scope">Only in {scope?.from ?? 'the chosen notes'} ({ids.length} {ids.length === 1 ? 'note' : 'notes'}). <button class="link" disabled={dirty} onclick={() => (ids = undefined)}>Search every note</button></p>{/if}
 
     <div class="form">
-      <input class="input" bind:this={box} bind:value={find} placeholder="Find" aria-label="Find" spellcheck="false" />
-      <input class="input" bind:value={replace} placeholder="Replace with" aria-label="Replace with" spellcheck="false"
-        onkeydown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) apply(); }} />
-      <div class="opts">
+      <input class="input" bind:this={box} bind:value={find} placeholder="Find" aria-label="Find" spellcheck="false" disabled={dirty} />
+      {#if mode === 'replace'}<input class="input" bind:value={replace} placeholder="Replace with" aria-label="Replace with" spellcheck="false"
+        onkeydown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) apply(); }} />{/if}
+      <fieldset class="opts" disabled={dirty}>
         <label class="check"><input type="checkbox" bind:checked={matchCase} /> Match case</label>
         <label class="check"><input type="checkbox" bind:checked={wholeWord} /> Whole words</label>
         <label class="check" title="Regular expression; use $1 in the replacement for a captured group"><input type="checkbox" bind:checked={regex} /> Pattern (regex)</label>
-        <label class="check"><input type="checkbox" bind:checked={everywhere} /> All workspaces</label>
-      </div>
+        <label class="check"><input type="checkbox" bind:checked={everywhere} disabled={!!ids} /> All workspaces</label>
+      </fieldset>
     </div>
+
+    {#if mode === 'edit'}<EditResults query={{ find, regex, matchCase, wholeWord, workspace: ids || everywhere ? null : app.workspace, ids }} onundo={undo} bind:dirty />{/if}
 
     {#if problem}<p class="warn">{problem}</p>{/if}
 
-    {#if preview}
+    {#if preview && mode === 'replace'}
       <div class="summary">
         {#if preview.notes.length}
           <label class="check"><input type="checkbox" checked={allOn} onchange={toggleAll} /> {preview.total} {preview.total === 1 ? 'match' : 'matches'} in {preview.notes.length}{preview.truncated ? '+' : ''} {preview.notes.length === 1 ? 'note' : 'notes'}</label>
@@ -126,7 +146,7 @@
         {/each}
       </ul>
     {:else if !find}
-      <p class="faint hint">Type what to find. Matches show here with the change before anything is replaced.</p>
+      <p class="faint hint">Type what to find. {mode === 'edit' ? 'Every matching part of every note shows here, ready to edit.' : 'Matches show here with the change before anything is replaced.'}</p>
     {/if}
   </div>
 </div>
@@ -137,7 +157,12 @@
   h1 { display: flex; align-items: center; gap: 10px; font: 700 28px/1.2 var(--font-display); }
   .intro { font-size: var(--fs-base); margin: 6px 0 16px; }
   .form { display: grid; gap: 8px; }
-  .opts { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+  .seg { display: inline-flex; margin-top: 12px; border: 1px solid var(--line-strong); border-radius: var(--radius); overflow: hidden; }
+  .seg button { border: 0; background: none; color: var(--text-muted); padding: 6px 12px; font-size: var(--fs-base); }
+  .seg button.on { background: var(--accent-wash); color: var(--accent); }
+  .scope { font-size: var(--fs-base); margin-bottom: 10px; color: var(--text-soft); }
+  .link { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; cursor: pointer; }
+  .opts { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; }
   .check { display: inline-flex; gap: 6px; align-items: center; font-size: var(--fs-base); color: var(--text-muted); }
   .warn { color: var(--warn); font-size: var(--fs-base); margin-top: 10px; }
   .summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }

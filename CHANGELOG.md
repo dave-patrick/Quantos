@@ -5,6 +5,11 @@ The plan these releases implement is [BUILD-PLAN.md](BUILD-PLAN.md); the current
 and how to work on it is [documentation/PROJECT-STATUS.md](documentation/PROJECT-STATUS.md).
 Release downloads: <https://github.com/dave-patrick/Quantos/releases>.
 
+## Unreleased
+
+- **Edit search results in place.** *Find and replace* has an **Edit by hand** mode: every matching part of every note on one page, ready to type in. Save them together and undo them together. Links and tasks keep working, and a note that changed since the search is left alone. Open it from Search (**Edit these results**) or from a view (**Edit text**).
+- **Speed limits.** Tests now fail if opening a vault, searching, querying or saving becomes slow.
+
 ## 0.3.7 - 2026-12-23
 
 - **Inbox, capture, and query views:**

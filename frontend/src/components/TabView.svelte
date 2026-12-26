@@ -45,7 +45,7 @@ import InboxView from './views/InboxView.svelte';
 {:else if tab.kind === 'ask'}
   <AskView />
 {:else if tab.kind === 'replace'}
-  <ReplaceView />
+  <ReplaceView {tab} />
 {:else if tab.kind === 'focus'}
   <FocusView />
 {:else if tab.kind === 'habits'}

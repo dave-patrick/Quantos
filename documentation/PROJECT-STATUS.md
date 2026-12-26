@@ -1,5 +1,10 @@
 # Quantos project status and handoff
 
+## Editable results & speed limits (2026-12-26, unreleased)
+
+- **Editable results (no AI):** `src/Quantos.Core/Structure/EditableResults.cs` (part of `FindReplaceService`: `Excerpts`, `ApplyEdits`, shared undo), `POST /api/replace/excerpts` and `/excerpts/apply` (person-only), `frontend/src/components/EditResults.svelte` inside `ReplaceView.svelte` (**Edit by hand**), `frontend/src/lib/editResults.ts`. Task markers and link ids are hidden while editing and put back on save; an excerpt with a task can't gain or lose lines.
+- **Speed limits:** `tests/Quantos.Tests/SpeedLimitTests.cs`, `tools/dev/speed.mjs`.
+
 ## Inline tasks & searchable documents (2026-12-15, build 2026.15.12.67, unreleased)
 
 - **Inline checkboxes across notes:** `Links.PlainCheckboxes`, `CacheIndex.cs` (schema v14, `note_checkboxes`), `TaskService.ListInlineCheckboxes` / `ToggleInlineCheckbox`, `TaskEndpoints.cs` (`GET /api/tasks/inline`, `POST /api/tasks/inline/toggle`), `TasksView.svelte` (**In notes** mode), `tests/Quantos.Tests/InlineTasksAndDocumentSearchTests.cs`.

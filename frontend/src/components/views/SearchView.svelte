@@ -4,6 +4,7 @@
   import { layout, type Tab } from '../../lib/layout.svelte';
   import { openNode, whereFrom } from '../../lib/links.svelte';
   import { snippetHtml } from '../../lib/text';
+  import { editTab } from '../../lib/editResults';
   import type { SearchHit } from '../../lib/types';
   import Icon from '../Icon.svelte';
   import { onMount, untrack } from 'svelte';
@@ -69,6 +70,9 @@
       <select class="input scope" aria-label="Search in" bind:value={scope}><option value="all">All workspaces</option><option value="active">This workspace</option></select>
       <button class="icon-btn" title="Find and replace across notes (Ctrl+Shift+H)" aria-label="Find and replace" onclick={() => layout.open({ kind: 'replace', title: 'Find and replace' }, 'current')}><Icon name="replace" /></button>
     </div>
+    {#if mode === 'words' && hits.some((h) => !h.id.startsWith('doc:'))}
+      <p class="edit"><button class="btn ghost" onclick={() => layout.open(editTab({ find: query.trim(), everywhere: scope === 'all' }), 'current')}><Icon name="edit" size={14} /> Edit these results</button></p>
+    {/if}
     {#if busy}<p class="faint">Searching…</p>{/if}
     {#if query.trim() && !busy && hits.length === 0}<div class="empty-state"><h3>No matches</h3><p>Try fewer words or a different spelling.</p></div>{/if}
     {#each groups as [ws, list] (ws)}
@@ -98,6 +102,7 @@
   .q { flex: 1; height: 46px; border: 0; background: transparent; font-size: var(--fs-lg); }
   .q:focus { outline: none; }
   .scope { width: auto; height: 30px; }
+  .edit { margin: -8px 0 12px; }
   section { margin-bottom: 24px; }
   h2 { margin-bottom: 6px; }
   .hit { display: grid; gap: 4px; width: 100%; text-align: left; padding: 10px 12px; border: 0; border-radius: var(--radius); background: none; color: var(--text-soft); }

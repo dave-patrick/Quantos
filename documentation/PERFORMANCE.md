@@ -1,5 +1,10 @@
 # Measured performance
 
+**Limits checked on every test run (2026-12-26):** `SpeedLimitTests` opens a vault of 1,000 notes and
+fails if opening, restarting, searching, a query, editable results or a save goes over its limit.
+`tools/dev/speed.mjs` checks typing and start-up in the real interface; run it before a release.
+The rest of this page is measurements, not limits.
+
 BUILD-PLAN section 13 says not to claim any speed until it has been measured on a realistic vault.
 These are measurements, not targets.
 
