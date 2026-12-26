@@ -58,9 +58,11 @@ const made = await evaluate(`(async () => {
 if (made.status >= 300) { console.error(`Could not make the test note (${made.status}): ${made.text}`); process.exit(2); }
 
 await send('Page.enable');
+const reloaded = performance.now();
+await evaluate('window.__old = true');
 await send('Page.reload', { ignoreCache: true });
-await sleep(100);
-measured['open the app (ms)'] = await until(`!!document.querySelector('nav, aside') && document.body.innerText.length > 40`, 'the app loaded');
+await until(`!window.__old && !!document.querySelector('nav, aside') && document.body.innerText.length > 40`, 'the app loaded');
+measured['open the app (ms)'] = performance.now() - reloaded;
 await sleep(1500);
 
 await key('k', 2);
@@ -68,8 +70,10 @@ await sleep(400);
 await send('Input.insertText', { text: title });
 await until(`document.body.innerText.includes(${JSON.stringify(title)})`, 'quick open found the note');
 await sleep(500);
+const pressed = performance.now();
 await key('Enter');
-measured['open a long note (ms)'] = await until(`[...document.querySelectorAll('.cm-content')].some((e) => e.innerText.includes('Section 0'))`, 'the note opened');
+await until(`[...document.querySelectorAll('.cm-content')].some((e) => e.innerText.includes('Section 0'))`, 'the note opened');
+measured['open a long note (ms)'] = performance.now() - pressed;
 await sleep(2000);
 
 await evaluate(`(() => {
